@@ -53,7 +53,16 @@
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 3px 0 8px; vertical-align: middle; }
   #tip { position: fixed; z-index: 10; pointer-events: none; background: #161b22; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; max-width: 320px; }
   #hint { position: fixed; right: 12px; top: 12px; color: var(--ink2); font-size: 11px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px; }
-  @media (max-width: 899px) { #dsBox { width: calc(100vw - 24px); height: 38vh; } #hint { display: none; } }
+  #dsMin { padding: 2px 8px; }
+  #dsBox.min { height: auto; }
+  #dsBox.min #ds, #dsBox.min #dsKey, #dsBox.min #dsStatus, #dsBox.min #zKey { display: none; }
+  @media (max-width: 899px) {
+    #dsBox { width: calc(100vw - 24px); height: 38vh; } #hint { display: none; }
+    /* Phone: the control panel and the chart cannot share the screen. With the panel open,
+       the panel sits on top and the chart is hidden so every control can be reached. */
+    #panel { z-index: 4; }
+    body:not(.collapsed) #dsBox { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -109,7 +118,7 @@
     <select id="zKey" title="Third axis">
       <option value="AR">Depth: aspect ratio</option><option value="taper">Depth: taper</option>
       <option value="sweep_deg">Depth: sweep</option><option value="twist_deg">Depth: twist</option>
-    </select></div>
+    </select><button id="dsMin" title="Collapse or expand the chart" aria-expanded="true">&minus;</button></div>
   <div id="dsStatus"></div>
   <canvas id="ds"></canvas>
   <div id="dsKey"><span class="dot" style="background:#f47230"></span>trade front<span class="dot" style="background:#8b9bb4"></span>feasible<span class="dot" style="background:#3a4250"></span>fails stall guideline<span class="dot" style="background:#fff"></span>current</div>

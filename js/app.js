@@ -348,7 +348,7 @@ const ds = (() => {
   return {
     set(rs) { rows = rs; draw(); },
     rows: () => rows, draw, marker,
-    resize() { const w = cv.clientWidth, h = cv.clientHeight; rd.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); },
+    resize() { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; rd.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); },
     render() { oc.update(); ring.rotation.y += 0.01; rd.render(sc, cam); },
   };
 })();
@@ -426,6 +426,11 @@ $("pKnee").addEventListener("click", () => {
 $("collapse").addEventListener("click", () => { document.body.classList.toggle("collapsed"); resize(); });
 $("hide").addEventListener("click", () => { document.body.classList.add("collapsed"); resize(); });
 if (innerWidth < 900) document.body.classList.add("collapsed");
+$("dsMin").addEventListener("click", () => {
+  const min = $("dsBox").classList.toggle("min");
+  $("dsMin").innerHTML = min ? "+" : "&minus;"; $("dsMin").setAttribute("aria-expanded", String(!min));
+  resize();
+});
 
 function updatePanel() {
   const r = S.r; if (!r) return;
