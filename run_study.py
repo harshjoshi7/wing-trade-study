@@ -62,6 +62,15 @@ def main(cfg_path):
 
     # Figure 2: parameters along the front
     front = sorted([r for r in rows if r["pareto"]], key=lambda r: r["bending_mass_kg"])
+    if not front:
+        # No design meets the constraints, so there is no trade front. Keep the evaluated
+        # rows (CSV and Figure 1 already written) and skip outputs that need a feasible design.
+        with open(f"results/{name}_pareto_front.md", "w", encoding="utf-8") as f:
+            f.write(f"0 feasible designs out of {len(rows)} evaluated: no trade front. "
+                    f"See {out_csv} for every evaluated design.\n")
+        print(f"0 feasible designs out of {len(rows)} evaluated: no trade front; "
+              "front-variable and cl-distribution plots skipped")
+        return rows
     fig, axs = plt.subplots(2, 2, figsize=(9, 5.5), dpi=150, sharex=True)
     xs = [r["bending_mass_kg"] for r in front]
     for ax, key, lab in zip(axs.flat, ["AR", "taper", "sweep_deg", "twist_deg"],
@@ -113,6 +122,7 @@ def main(cfg_path):
     print(f"Pareto front: {len(front)} designs -> results/{name}_pareto_front.md")
     print(f"Mach {rows[0]['Mach']:.3f}, cruise CL {rows[0]['CL']:.3f}")
     print(f"Drag range {D.min():.0f}-{D.max():.0f} N; bending mass range {m.min():.1f}-{m.max():.1f} kg")
+    return rows
 
 
 if __name__ == "__main__":
