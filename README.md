@@ -13,7 +13,13 @@ tip twist over a full-factorial grid. For each design it:
 All solvers are written in Python/NumPy; no external executables are needed. The VLM
 reproduces a published textbook worked example to the printed precision (see Validation).
 
-![Pareto front](results/light_twin_pareto.png)
+**Interactive 3D explorer:** https://harshjoshi7.github.io/wing-trade-study/. Drag the
+planform sliders and the wing reshapes and re-solves live, coloured by local lift coefficient.
+It shows the span loading against the elliptic ideal, the trailing vortex sheet and flow
+particles. All 810 study designs sit in a 3D design-space plot; click any one to load it.
+Change the flight condition and the whole study re-runs in the background.
+
+![Interactive explorer: a 30 deg swept, untwisted wing is tip-loaded](results/explorer_swept.png)
 
 ## Quick start
 
@@ -27,6 +33,50 @@ python -m venv .venv
 
 The study grid, flight condition and constraint live in a JSON file (`configs/light_twin.json`),
 so a new study needs no code changes.
+
+**Run the explorer locally.** The page uses JavaScript modules, so serve the `web` folder
+rather than opening the file directly, then open http://127.0.0.1:8770:
+
+```powershell
+.venv\Scripts\python.exe -m http.server 8770 --bind 127.0.0.1 --directory web
+```
+
+Internet access is needed for Three.js (jsDelivr CDN, pinned to 0.170.0).
+
+## Interactive explorer
+
+![Interactive explorer: baseline straight wing](results/explorer_straight.png)
+
+The explorer (`web/`) runs the same analysis as the Python package, ported line by line to
+JavaScript (`web/js/wing.js`). `node tests/js/check_port.mjs` re-evaluates every study design
+in the browser code and compares it with `results/light_twin_designs.csv`; pytest runs it too
+when Node.js is installed. Result: [`results/js_port_check.md`](results/js_port_check.md),
+**14 of 14 checks pass**:
+
+| Check | Result |
+|---|---|
+| All 810 designs: CL_alpha, alpha, CD0, CDi, e, drag, root moment, bending mass, Re | largest relative difference 1.5e-13 |
+| cl-peak station, feasibility and Pareto-front membership (front of 58) | identical for every design |
+| Bertin & Cummings Ch. 7 worked example, CL_alpha = 0.0601 per deg | browser 0.06011 |
+| Browser copy of the study configuration | identical to `configs/light_twin.json` |
+
+What is drawn:
+
+- **Wing surface:** a NACA 4-digit symmetric section of the chosen t/c, with linear twist
+  about the quarter chord, shown at the cruise angle of attack. The thickness is drawn only;
+  the aerodynamics stay planar, as in the solver. Colour is local cl divided by wing CL at a
+  CL you choose (default 1.2, the stall-check CL). Markers show where local cl peaks, against
+  the 2y/b = 0.7 guideline.
+- **Span loading** at the manoeuvre load factor (the load that sizes the bending material),
+  with the elliptic loading of the same total lift for comparison.
+- **Trailing vortex sheet:** one filament per lattice strip edge in the planar wake, with
+  brightness set by the circulation shed there.
+- **Flow particles:** advected through the solved vortex system at cruise. Each strip is
+  lumped into one horseshoe vortex with a smoothed core so speeds stay finite. These are
+  illustrative only; no number in the panel depends on them.
+- **Design space:** drag, bending material and a third variable of your choice, coloured
+  by trade front, feasible, and fails stall guideline. The panel reports how many feasible
+  study designs beat the current design on both drag and mass.
 
 ## Physics and method
 
@@ -138,4 +188,10 @@ wingtrade/atmosphere.py    ISA troposphere
 wingtrade/study.py         design evaluation, constraint, Pareto filter, CSV
 wingtrade/validation.py    reference cases (used by validate.py and tests/)
 run_study.py               study driver and plots
+web/index.html             interactive 3D explorer (Three.js)
+web/js/wing.js             browser port of wingtrade/ (VLM, drag, structure, study)
+web/js/app.js              3D scene, flow particles, design-space plot, panel
+web/js/study-worker.js     runs the full study off the main thread
+web/js/config.js           copy of configs/light_twin.json (checked to match)
+tests/js/check_port.mjs    browser solver vs Python on all study designs
 ```
