@@ -77,6 +77,8 @@ What is drawn:
 - **Design space:** drag, bending material and a third variable of your choice, coloured
   by trade front, feasible, and fails stall guideline. The panel reports how many feasible
   study designs beat the current design on both drag and mass.
+- **Backdrop:** the dusk sky and cloud deck are scenery only. Press `H` for the keyboard
+  controls (`F`, `S`, `L` toggle the overlays, `V` resets the view).
 
 ## Physics and method
 

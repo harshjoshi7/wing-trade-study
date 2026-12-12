@@ -31,7 +31,7 @@ function label(text, color = "#e6edf3", px = 44) {
   const c = document.createElement("canvas"), g = c.getContext("2d");
   const font = `600 ${px}px system-ui, Segoe UI, sans-serif`;
   g.font = font; c.width = Math.ceil(g.measureText(text).width) + 20; c.height = px + 18;
-  g.font = font; g.fillStyle = "rgba(13,17,23,0.72)"; g.fillRect(0, 0, c.width, c.height);
+  g.font = font;                                  // design-space axis text: no box, the inset is already a panel
   g.fillStyle = color; g.textBaseline = "middle"; g.fillText(text, 10, c.height / 2 + 1);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
@@ -39,6 +39,37 @@ function label(text, color = "#e6edf3", px = 44) {
   return s;
 }
 const sizeLabel = (s, h) => (s.scale.set(h * s.userData.aspect, h, 1), s);
+// main-view labels: HTML tags above a 3D anchor, joined by a short leader line
+const tagsEl = $("tags"), tagSvg = tagsEl.querySelector("svg"), SVGNS = "http://www.w3.org/2000/svg";
+let tags = [];
+function clearTags() { tags.forEach(t => { t.el.remove(); t.line.remove(); t.dot.remove(); }); tags = []; }
+function addTag(obj, at, title, sub, color, lift = 34) {
+  const el = document.createElement("div"); el.className = "tag";
+  el.innerHTML = `<b>${color ? `<i style="background:${color}"></i>` : ""}${title}</b>${sub ? `<span>${sub}</span>` : ""}`;
+  tagsEl.appendChild(el);
+  const line = document.createElementNS(SVGNS, "line"), dot = document.createElementNS(SVGNS, "circle"); dot.setAttribute("r", "2.5");
+  tagSvg.append(line, dot); tags.push({ el, line, dot, obj, at: at.clone(), lift });
+}
+const _tv = new THREE.Vector3();
+function layoutTags() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, placed = [];
+  for (const t of tags) {
+    _tv.copy(t.at); t.obj.localToWorld(_tv); _tv.project(camera);
+    const vis = _tv.z < 1 && Math.abs(_tv.x) < 1.05 && Math.abs(_tv.y) < 1.05;
+    [t.el, t.line, t.dot].forEach(e => e.style.display = vis ? "" : "none"); if (!vis) continue;
+    if (!t.w) { t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
+    const x = (_tv.x * 0.5 + 0.5) * w, y = (-_tv.y * 0.5 + 0.5) * h;
+    let ty = y - t.lift;                           // lift the tag until it clears the ones already placed
+    for (let moved = true, n = 0; moved && n < 8; n++) {
+      moved = false;
+      for (const q of placed) if (Math.abs(q.x - x) < (q.w + t.w) / 2 + 4 && ty > q.ty - q.h - 4 && ty - t.h < q.ty + 4) { ty = q.ty - q.h - 6; moved = true; }
+    }
+    placed.push({ x, ty, w: t.w, h: t.h });
+    t.el.style.left = x + "px"; t.el.style.top = ty + "px";
+    t.line.setAttribute("x1", x); t.line.setAttribute("y1", y); t.line.setAttribute("x2", x); t.line.setAttribute("y2", ty);
+    t.dot.setAttribute("cx", x); t.dot.setAttribute("cy", y);
+  }
+}
 function disposeTree(o) {
   o.traverse(n => { n.geometry?.dispose(); const m = n.material; if (m) [m].flat().forEach(x => { x.map?.dispose(); x.dispose(); }); });
 }
@@ -51,13 +82,38 @@ const canvas = $("view");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
-scene.background = new THREE.Color("#0d1117");
-const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 3000);
+const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 6000);
+// backdrop: dusk sky over a cloud deck (dark enough for the additive flow lines and vortex sheet to read)
+const srgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
+const sky = new THREE.Mesh(new THREE.SphereGeometry(2500, 48, 24), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
+  vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position = p.xyww; }`,
+  fragmentShader: `varying vec3 vDir;
+    void main(){ vec3 d = normalize(vDir); float h = d.y;
+      vec3 zen = vec3(0.035,0.06,0.14), mid = vec3(0.10,0.17,0.31), hor = vec3(0.50,0.42,0.42), low = vec3(0.21,0.24,0.32);
+      vec3 c = h > 0. ? mix(mix(hor, mid, smoothstep(0., .18, h)), zen, smoothstep(.18, .9, h)) : mix(hor, low, smoothstep(0., .06, -h));
+      float az = max(dot(normalize(vec2(d.x, d.z)), normalize(vec2(-0.8, -0.6))), 0.);
+      c += vec3(0.35,0.17,0.06) * pow(az, 6.) * exp(-abs(h) * 14.);
+      gl_FragColor = vec4(c, 1.); }`,
+}));
+sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+scene.fog = new THREE.Fog(srgb(0.25, 0.27, 0.34), 40, 900);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = true;
 scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1a1f27, 1.3));
 const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(-30, 50, 40); scene.add(sun);
-const floor = new THREE.GridHelper(200, 100, 0x2a3442, 0x18202a); scene.add(floor);
+const floor = (() => {                            // cloud deck far below the wing (scenery only)
+  const c = document.createElement("canvas"); c.width = c.height = 512; const g = c.getContext("2d");
+  g.fillStyle = "#808080"; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 1400; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512, r = 6 + Math.random() * 38, v = 150 + Math.random() * 105;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${v},${v},${v},0.35)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`);
+    g.fillStyle = gr; for (const ox of [-512, 0, 512]) for (const oy of [-512, 0, 512]) { g.save(); g.translate(ox, oy); g.fillRect(x - r, y - r, 2 * r, 2 * r); g.restore(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 14); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshLambertMaterial({ map: t, color: srgb(0.42, 0.46, 0.56) }));
+  m.rotation.x = -Math.PI / 2; scene.add(m); return m;
+})();
 const bodyFrame = new THREE.Group(); scene.add(bodyFrame);       // rotated by the cruise angle of attack
 let dyn = new THREE.Group(); bodyFrame.add(dyn);
 
@@ -66,7 +122,7 @@ function build() {
   const r = evaluate(S.design, S.cond, MESH, true);
   S.r = r;
   const w = r._wing, sol = r._sol, m = sol.mesh, b = w.b;
-  bodyFrame.remove(dyn); disposeTree(dyn); dyn = new THREE.Group(); bodyFrame.add(dyn);
+  bodyFrame.remove(dyn); disposeTree(dyn); clearTags(); dyn = new THREE.Group(); bodyFrame.add(dyn);
 
   // local cl at the viewing CL
   const aV = sol.alphaForCL(S.clView), Gv = sol.stripGamma(aV);
@@ -129,10 +185,8 @@ function build() {
     const cone = new THREE.Mesh(new THREE.ConeGeometry(0.008 * b, 0.022 * b, 16), new THREE.MeshBasicMaterial({ color: ok ? 0x7ee787 : 0xf0b429 }));
     cone.position.copy(V3(top[0], top[1], top[2] + 0.011 * b)); dyn.add(cone);
     if (sg > 0) {
-      const L = sizeLabel(label(`peak cl ${fmt(cl[pk], 2)} at 2y/b = ${fmt(etaPk, 2)}`, ok ? "#7ee787" : "#f0b429"), 0.02 * b);
-      L.position.copy(V3(top[0], top[1], top[2] + 0.095 * b)); dyn.add(L);
-      const Lim = sizeLabel(label(`2y/b = ${LIM} limit`, "#c9d1d9", 36), 0.016 * b);
-      const t = up(y, 1); Lim.position.copy(V3(t[0] + 0.05 * b, t[1], t[2])); dyn.add(Lim);
+      addTag(dyn, V3(top[0], top[1], top[2] + 0.07 * b), `Peak cl ${fmt(cl[pk], 2)}`, `at 2y/b = ${fmt(etaPk, 2)} (limit ${LIM})`, ok ? "#7ee2a0" : "#ffb454", 18);
+      const t = up(y, 1); addTag(dyn, V3(t[0], t[1], t[2]), `2y/b = ${LIM}`, "stall guideline", null, 26);
     }
   }
 
@@ -153,8 +207,8 @@ function build() {
     mk(curve, THREE.Line, new THREE.LineBasicMaterial({ color: 0x79c0ff }));
     mk(drops, THREE.LineSegments, new THREE.LineBasicMaterial({ color: 0x79c0ff, transparent: true, opacity: 0.35 }));
     mk(ell, THREE.Line, new THREE.LineDashedMaterial({ color: 0xd2a8ff, dashSize: 0.02 * b, gapSize: 0.015 * b })).computeLineDistances();
-    const root = sizeLabel(label(`lift per span at n = ${fmt(S.cond.n_load, 1)}: root ${fmt(l[Math.floor(m.n_span / 2)] / 1000, 1)} kN/m`, "#79c0ff", 40), 0.02 * b);
-    root.position.copy(V3(0, 0, 0.06 * w.c_root + 0.25 * b)); dyn.add(root);
+    const kq = Math.floor(m.n_span / 2);
+    addTag(dyn, V3(w.x_le(0) + 0.25 * w.c_root, 0, 0.06 * w.c_root + l[kq] * H), `Lift per span at n = ${fmt(S.cond.n_load, 1)}`, `root ${fmt(l[kq] / 1000, 1)} kN/m`, "#79c0ff", 22);
   }
 
   // trailing vortex sheet (planar wake): one filament per strip edge, brightness = shed strength
@@ -182,8 +236,8 @@ function frame() {
   const w = S.r._wing, b = w.b;
   const xc = 0.5 * (w.x_le(0.5 * b) + w.chord(0.5 * b)) * 0.5 + 0.25 * w.c_root;
   controls.target.copy(V3(xc, 0, 0));
-  camera.position.copy(V3(xc - 1.35 * b, -0.85 * b, 0.75 * b));
-  floor.position.y = -0.22 * b;
+  camera.position.copy(V3(xc - 1.75 * b, -1.15 * b, 1.0 * b));
+  floor.position.y = -4 * b;
   S.framed = true;
 }
 
@@ -359,18 +413,18 @@ function runStudy() {
   worker?.terminate();
   worker = new Worker(new URL("./study-worker.js", import.meta.url), { type: "module" });
   const id = ++studyId;
-  $("dsStatus").textContent = "Running 810 designs...";
+  $("dsStatus").textContent = "Running 810 designs..."; $("dsProg").hidden = false; $("dsProgB").style.transform = "scaleX(0)";
   worker.onmessage = e => {
     if (e.data.id !== id) return;
-    if (e.data.progress) $("dsStatus").textContent = `Running the study: ${Math.round(e.data.progress * 100)} %`;
+    if (e.data.progress) { $("dsStatus").textContent = `Running the study: ${Math.round(e.data.progress * 100)} %`; $("dsProgB").style.transform = `scaleX(${e.data.progress})`; }
     if (e.data.done) {
       const rs = e.data.rows; S.study = rs; ds.set(rs);
       const nf = rs.filter(r => r.feasible).length, np = rs.filter(r => r.pareto).length;
-      $("dsStatus").textContent = `${rs.length} designs, ${nf} feasible, ${np} on the front`;
+      $("dsStatus").textContent = `${rs.length} designs, ${nf} feasible, ${np} on the front`; $("dsProg").hidden = true;
       updatePanel(); worker.terminate(); worker = null;
     }
   };
-  worker.onerror = e => { $("dsStatus").textContent = "Study failed: " + e.message; };
+  worker.onerror = e => { $("dsStatus").textContent = "Study failed: " + e.message; $("dsProgT").textContent = "The study could not run: " + e.message; };
   worker.postMessage({ id, cond: S.cond, grid: CONFIG.grid, mesh: MESH, etaMax: LIM });
 }
 
@@ -423,15 +477,30 @@ $("pKnee").addEventListener("click", () => {
   const [d0, d1, m0, m1] = [Math.min(...dn), Math.max(...dn), Math.min(...mn), Math.max(...mn)];
   setDesign(fr.reduce((a, b) => Math.hypot((b.drag_N - d0) / (d1 - d0), (b.bending_mass_kg - m0) / (m1 - m0)) < Math.hypot((a.drag_N - d0) / (d1 - d0), (a.bending_mass_kg - m0) / (m1 - m0)) ? b : a));
 });
-$("collapse").addEventListener("click", () => { document.body.classList.toggle("collapsed"); resize(); });
-$("hide").addEventListener("click", () => { document.body.classList.add("collapsed"); resize(); });
-if (innerWidth < 900) document.body.classList.add("collapsed");
+const setCollapsed = on => { $("panel").classList.toggle("collapsed", on); document.body.classList.toggle("collapsed", on); resize(); };
+$("panelToggle").addEventListener("click", () => setCollapsed(!$("panel").classList.contains("collapsed")));
+if (innerWidth < 900) { $("panel").classList.add("collapsed"); document.body.classList.add("collapsed"); }
+const help = open => $("help").classList.toggle("open", open ?? !$("help").classList.contains("open"));
+$("helpBtn").addEventListener("click", () => help(true));
+$("help").addEventListener("click", e => { if (e.target.id === "help") help(false); });
+const toggleShow = k => { const c = $("show_" + k); c.checked = !c.checked; c.dispatchEvent(new Event("change")); };
+addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "SELECT") return;
+  const k = e.key.toLowerCase();
+  if (k === "escape") help(false); else if (k === "h") help();
+  else if (k === "f") toggleShow("flow"); else if (k === "s") toggleShow("sheet"); else if (k === "l") toggleShow("load");
+  else if (k === "v") { S.framed = false; frame(); } else if (k === "p") setCollapsed(!$("panel").classList.contains("collapsed"));
+});
 $("dsMin").addEventListener("click", () => {
   const min = $("dsBox").classList.toggle("min");
   $("dsMin").innerHTML = min ? "+" : "&minus;"; $("dsMin").setAttribute("aria-expanded", String(!min));
   resize();
 });
 
+const ICON = {
+  ok: `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  warn: `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.8l5.6 10H1.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7 5.6v3M7 10.4v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+};
 function updatePanel() {
   const r = S.r; if (!r) return;
   const rows = [
@@ -444,10 +513,13 @@ function updatePanel() {
     ["Mach / Re (MAC)", fmt(r.Mach, 3) + " / " + fmt(r.Re_mac / 1e6, 1) + "M"],
   ];
   $("out").innerHTML = rows.map(([a, b]) => `<div>${a}</div><div>${b}</div>`).join("");
+  $("key").innerHTML = [["Span", fmt(r.b_m, 2), "m"], ["Wing L/D", fmt(r.L_over_D, 1), ""], ["Cruise drag", fmt(r.drag_N, 0), "N"],
+    ["Bending material", fmt(r.bending_mass_kg, 1), "kg"], ["Span efficiency e", fmt(r.e, 4), ""], ["Angle of attack", fmt(r.alpha_deg, 2), "&deg;"]]
+    .map(([k, v, u]) => `<div><small>${k}</small><b>${v}<em>${u}</em></b></div>`).join("");
   const ok = r.eta_cl_max <= LIM;
   $("feas").className = "badge " + (ok ? "ok" : "warn");
-  $("feas").innerHTML = (ok ? "&#10003; Root-first stall: " : "&#9888; Tip-loaded: ") +
-    `local cl peaks at 2y/b = ${fmt(r.eta_cl_max, 2)} at CL ${fmt(S.cond.CL_stall_check, 1)} (limit ${LIM})`;
+  $("feas").innerHTML = (ok ? ICON.ok + "<div>Root-first stall: " : ICON.warn + "<div>Tip-loaded: ") +
+    `local cl peaks at 2y/b = ${fmt(r.eta_cl_max, 2)} at CL ${fmt(S.cond.CL_stall_check, 1)} (limit ${LIM})</div>`;
   let dom = "";
   if (S.study) {
     const n = S.study.filter(q => q.feasible && q.drag_N <= r.drag_N && q.bending_mass_kg <= r.bending_mass_kg && (q.drag_N < r.drag_N || q.bending_mass_kg < r.bending_mass_kg)).length;
@@ -461,7 +533,7 @@ function updatePanel() {
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h;
-  const off = document.body.classList.contains("collapsed") || w < 900 ? 0 : 170;
+  const off = $("panel").classList.contains("collapsed") || w < 900 ? 0 : 166;
   if (off) camera.setViewOffset(w, h, -off, 0, w, h); else camera.clearViewOffset();
   camera.updateProjectionMatrix(); ds.resize();
 }
@@ -472,7 +544,9 @@ function loop(now) {
   if (S.dirty) { S.dirty = false; build(); }
   flow.step(dt);
   controls.update();
+  sky.position.copy(camera.position);
   renderer.render(scene, camera);
+  layoutTags();
   ds.render();
   requestAnimationFrame(loop);
 }
