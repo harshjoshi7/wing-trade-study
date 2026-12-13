@@ -36,7 +36,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const errors = []; page.on("pageerror", e => errors.push(e.message));
   await page.goto(url); await page.waitForTimeout(3000);
-  if (await page.evaluate(() => document.body.classList.contains("collapsed"))) await page.click("#collapse");
+  if (await page.evaluate(() => document.body.classList.contains("collapsed"))) await page.click("#panelToggle");   // the panel button (was #collapse before the UI redesign)
   await page.waitForTimeout(400);
   const blocked = await page.evaluate(() => [...document.querySelectorAll("#panel button")].filter(btn => {
     btn.scrollIntoView({ block: "end" });

@@ -35,7 +35,8 @@ def evaluate(design, cond, mesh=(60, 4)):
     l = sol.span_load(CLn, q)
     y, M, M_root = bending_moment(sol.mesh.y_mid, sol.mesh.dy, l)
     m_b = bending_material_mass(wing, y, M, cond["sigma"], cond["rho_m"])
-    # local lift coefficient distribution near stall: where does cl peak? (tip-stall hint)
+    # spanwise loading guideline: where does local cl peak at the check CL? This is a load-shape
+    # heuristic for root-first stall progression, not a stall prediction (the model is linear).
     CL_chk = cond.get("CL_stall_check", CL)
     Gs = sol.strip_gamma(sol.alpha_for_CL(CL_chk))
     cl_local = 2.0 * Gs / sol.mesh.chord_mid
@@ -45,7 +46,10 @@ def evaluate(design, cond, mesh=(60, 4)):
                 alpha_deg=np.degrees(alpha), CLalpha_per_rad=sol.lift_slope(),
                 CD0=CD0, CDi=CDi, e=e, L_over_D=CL / (CD0 + CDi), drag_N=D,
                 M_root_Nm=M_root, bending_mass_kg=m_b, eta_cl_max=eta_clmax,
-                Mach=V / a, Re_mac=rho * V * wing.mac() / mu)
+                Mach=V / a, Re_mac=rho * V * wing.mac() / mu,
+                # 1 when the cruise CL exceeds the guideline check CL: the linear, inviscid model
+                # (no stall, no CL_max) is then extrapolated and CL, alpha and drag are not physical
+                linear_extrapolation=int(CL > CL_chk))
 
 
 def pareto_mask(F):

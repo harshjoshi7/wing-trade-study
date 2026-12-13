@@ -233,7 +233,9 @@ export function evaluate(design, cond, mesh = [60, 4], keep = false) {
   sol.mesh.y_mid.forEach((y, k) => { if (y > 0 && clc[k] > best) { best = clc[k]; eta = y / (0.5 * wing.b); } });
   const r = { ...design, b_m: wing.b, c_root_m: wing.c_root, CL, alpha_deg: alpha * 180 / Math.PI, CLalpha_per_rad: sol.liftSlope(),
     CD0, CDi, e, L_over_D: CL / (CD0 + CDi), drag_N: D, M_root_Nm: bm.Mroot, bending_mass_kg: mb, eta_cl_max: eta,
-    Mach: V / a, Re_mac: rho * V * wing.mac() / mu };
+    Mach: V / a, Re_mac: rho * V * wing.mac() / mu,
+    // as wingtrade.study.evaluate: cruise CL above the guideline check CL means the linear model is extrapolated
+    linear_extrapolation: CL > CLc ? 1 : 0 };
   if (keep) Object.assign(r, { _wing: wing, _sol: sol, _q: q, _alpha: alpha, _cruiseGs: Gs, _clCheck: clc, _CLcheck: CLc, _loadN: l, _bm: bm });
   return r;
 }

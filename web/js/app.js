@@ -14,7 +14,7 @@ const S = {
   cond: { ...CONFIG.condition },
   clView: CONFIG.condition.CL_stall_check,
   show: { flow: true, sheet: true, load: true },
-  r: null, study: null, zKey: "AR", dirty: true, framed: false,
+  r: null, study: null, studyState: "initial", zKey: "AR", dirty: true, framed: false,
 };
 
 // ------------------------------------------------------------------ helpers
@@ -351,7 +351,7 @@ const ds = (() => {
 
   function draw() {
     sc.remove(grp); disposeTree(grp); grp = new THREE.Group(); sc.add(grp);
-    if (!rows.length) return;
+    if (!rows.length) { pts = null; rng = null; mark.visible = ring.visible = false; return; }   // no current study
     rng = {}; for (const k of Object.keys(AX)) { const v = rows.map(r => r[k]); rng[k] = [Math.min(...v), Math.max(...v)]; }
     const p = [], c = [];
     const cF = new THREE.Color("#f47230"), cOk = new THREE.Color("#8b9bb4"), cNo = new THREE.Color("#3a4250");
@@ -395,7 +395,7 @@ const ds = (() => {
     tip.style.left = ev.clientX + 14 + "px"; tip.style.top = ev.clientY - 10 + "px";
     tip.innerHTML = `<b>AR ${r.AR}, taper ${r.taper}, sweep ${r.sweep_deg}&deg;, twist ${r.twist_deg}&deg;</b><br>` +
       `drag ${fmt(r.drag_N, 0)} N &middot; bending material ${fmt(r.bending_mass_kg, 1)} kg<br>` +
-      `${r.pareto ? "on the trade front" : r.feasible ? "feasible, dominated" : "fails the stall-progression guideline"} &middot; click to load`;
+      `${r.pareto ? "on the trade front" : r.feasible ? "meets the loading guideline, dominated" : "misses the spanwise-loading guideline"}${r.linear_extrapolation ? " &middot; linear model extrapolated" : ""} &middot; click to load`;
   });
   cv.addEventListener("pointerleave", () => tip.hidden = true);
   cv.addEventListener("click", ev => { const r = pick(ev); if (r) setDesign(r); });
@@ -408,24 +408,66 @@ const ds = (() => {
 })();
 
 // ------------------------------------------------------------------ trade study in a worker
+// Every study is bound to the flight conditions it was run for (S.studyKey). A change of
+// conditions invalidates the study at once (also during the debounce before the worker starts),
+// and progress, results and errors from a superseded worker are ignored.
+// S.studyState is the single source for every panel that depends on the study:
+//   initial | pending (conditions changed, waiting to start) | running | done | empty (done, no
+//   design meets the loading guideline) | failed. A superseded run never changes it.
 let worker = null, studyId = 0;
+const condKey = c => JSON.stringify(c);
+const studyCurrent = () => !!S.study && S.studyKey === condKey(S.cond) && (S.studyState === "done" || S.studyState === "empty");
+function setStudyState(state, status, progressText = "") {
+  S.studyState = state;
+  $("dsBox").dataset.state = state;
+  $("dsStatus").textContent = status;
+  const busy = state === "pending" || state === "running" || state === "initial";
+  $("dsProg").hidden = !(busy || state === "failed");
+  $("dsProgB").parentElement.hidden = !busy;
+  if (busy && state !== "running") $("dsProgB").style.transform = "scaleX(0)";
+  $("dsProgT").textContent = progressText;
+  $("dsRetry").hidden = state !== "failed";
+  if (state !== "done" && state !== "empty") ds.set([]);            // no chart data that is not current
+  updatePanel();
+}
+function stopWorker() { worker?.terminate(); worker = null; }
+function invalidateStudy(msg) {
+  studyId++; stopWorker();
+  S.study = null; S.studyKey = null;
+  setStudyState("pending", msg);
+}
+function studyFailed(id, why) {
+  if (id !== studyId) return;                                           // a superseded run failed: ignore
+  stopWorker(); S.study = null; S.studyKey = null;
+  setStudyState("failed", "Study failed: " + why,
+    "The study could not run for these conditions. Press Retry, change a condition or use 'Reset to study case'.");
+}
 function runStudy() {
-  worker?.terminate();
-  worker = new Worker(new URL("./study-worker.js", import.meta.url), { type: "module" });
-  const id = ++studyId;
-  $("dsStatus").textContent = "Running 810 designs..."; $("dsProg").hidden = false; $("dsProgB").style.transform = "scaleX(0)";
+  stopWorker();
+  const id = ++studyId, cond = { ...S.cond }, key = condKey(cond);
+  S.study = null; S.studyKey = null;
+  setStudyState("running", "Running 810 designs...");
+  try {
+    worker = new Worker(new URL("./study-worker.js", import.meta.url), { type: "module" });
+  } catch (err) {
+    return studyFailed(id, "the background worker could not start (" + err.message + ")");
+  }
   worker.onmessage = e => {
-    if (e.data.id !== id) return;
+    if (e.data.id !== id || id !== studyId || key !== condKey(S.cond)) return;   // superseded
     if (e.data.progress) { $("dsStatus").textContent = `Running the study: ${Math.round(e.data.progress * 100)} %`; $("dsProgB").style.transform = `scaleX(${e.data.progress})`; }
     if (e.data.done) {
-      const rs = e.data.rows; S.study = rs; ds.set(rs);
-      const nf = rs.filter(r => r.feasible).length, np = rs.filter(r => r.pareto).length;
-      $("dsStatus").textContent = `${rs.length} designs, ${nf} feasible, ${np} on the front`; $("dsProg").hidden = true;
-      updatePanel(); worker.terminate(); worker = null;
+      const rs = e.data.rows; stopWorker();
+      if (!Array.isArray(rs) || !rs.length) return studyFailed(id, "the worker returned no designs");
+      S.study = rs; S.studyKey = key; ds.set(rs);
+      const nf = rs.filter(r => r.feasible).length, np = rs.filter(r => r.pareto).length, nx = rs.filter(r => r.linear_extrapolation).length;
+      setStudyState(np ? "done" : "empty", `${rs.length} designs, ${nf} meet the loading guideline, ${np} on the front` +
+        (nx ? ` (linear model extrapolated for ${nx})` : "") + (np ? "" : ": no trade front at these conditions"));
+      ds.set(rs);
     }
   };
-  worker.onerror = e => { $("dsStatus").textContent = "Study failed: " + e.message; $("dsProgT").textContent = "The study could not run: " + e.message; };
-  worker.postMessage({ id, cond: S.cond, grid: CONFIG.grid, mesh: MESH, etaMax: LIM });
+  worker.onerror = e => { e.preventDefault?.(); studyFailed(id, e.message || "the background worker stopped with an error"); };
+  worker.onmessageerror = () => studyFailed(id, "a worker message could not be read");
+  worker.postMessage({ id, cond, grid: CONFIG.grid, mesh: MESH, etaMax: LIM });
 }
 
 // ------------------------------------------------------------------ panel
@@ -450,7 +492,11 @@ for (const [k, [grp, name, lo, hi, st, f]] of Object.entries(SL)) {
   inp.value = obj()[k]; $("v_" + k).innerHTML = f(+inp.value);
   inp.addEventListener("input", () => {
     obj()[k] = +inp.value; $("v_" + k).innerHTML = f(+inp.value); S.dirty = true;
-    if (grp === "cond") { clearTimeout(condTimer); condTimer = setTimeout(runStudy, 450); }
+    if (grp === "cond") {
+      clearTimeout(condTimer);
+      invalidateStudy("Conditions changed: the study will run again for the new inputs");   // also after a failure
+      condTimer = setTimeout(runStudy, 450);
+    }
   });
 }
 function setDesign(d) {
@@ -466,13 +512,16 @@ $("resetView").addEventListener("click", () => { S.framed = false; frame(); });
 $("resetCond").addEventListener("click", () => {
   Object.assign(S.cond, CONFIG.condition);
   for (const k of Object.keys(SL)) if (SL[k][0] === "cond") { $("s_" + k).value = S.cond[k]; $("v_" + k).innerHTML = SL[k][5](S.cond[k]); }
+  clearTimeout(condTimer); invalidateStudy("Conditions reset: running the study again");
   S.dirty = true; runStudy();
 });
-const pickFront = f => { const fr = (S.study || []).filter(r => r.pareto); if (fr.length) setDesign(fr.reduce(f)); };
+const front = () => (studyCurrent() ? S.study : []).filter(r => r.pareto);
+$("dsRetry").addEventListener("click", () => { clearTimeout(condTimer); runStudy(); });
+const pickFront = f => { const fr = front(); if (fr.length) setDesign(fr.reduce(f)); };
 $("pLowDrag").addEventListener("click", () => pickFront((a, b) => b.drag_N < a.drag_N ? b : a));
 $("pLight").addEventListener("click", () => pickFront((a, b) => b.bending_mass_kg < a.bending_mass_kg ? b : a));
 $("pKnee").addEventListener("click", () => {
-  const fr = (S.study || []).filter(r => r.pareto); if (!fr.length) return;
+  const fr = front(); if (!fr.length) return;
   const dn = fr.map(r => r.drag_N), mn = fr.map(r => r.bending_mass_kg);
   const [d0, d1, m0, m1] = [Math.min(...dn), Math.max(...dn), Math.min(...mn), Math.max(...mn)];
   setDesign(fr.reduce((a, b) => Math.hypot((b.drag_N - d0) / (d1 - d0), (b.bending_mass_kg - m0) / (m1 - m0)) < Math.hypot((a.drag_N - d0) / (d1 - d0), (a.bending_mass_kg - m0) / (m1 - m0)) ? b : a));
@@ -501,7 +550,16 @@ const ICON = {
   ok: `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   warn: `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.8l5.6 10H1.4z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7 5.6v3M7 10.4v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>`,
 };
+function syncFrontButtons() {                                           // usable only with a current trade front
+  const fr = front().length > 0;
+  for (const b of ["pLowDrag", "pKnee", "pLight"]) {
+    $(b).disabled = !fr;
+    $(b).title = fr ? $(b).dataset.title : (S.studyState === "failed" ? "Unavailable: the study failed" :
+      S.studyState === "empty" ? "Unavailable: no study design meets the loading guideline" : "Unavailable until the study has finished");
+  }
+}
 function updatePanel() {
+  syncFrontButtons();
   const r = S.r; if (!r) return;
   const rows = [
     ["Span", fmt(r.b_m, 2) + " m"], ["Root chord", fmt(r.c_root_m, 2) + " m"],
@@ -516,16 +574,26 @@ function updatePanel() {
   $("key").innerHTML = [["Span", fmt(r.b_m, 2), "m"], ["Wing L/D", fmt(r.L_over_D, 1), ""], ["Cruise drag", fmt(r.drag_N, 0), "N"],
     ["Bending material", fmt(r.bending_mass_kg, 1), "kg"], ["Span efficiency e", fmt(r.e, 4), ""], ["Angle of attack", fmt(r.alpha_deg, 2), "&deg;"]]
     .map(([k, v, u]) => `<div><small>${k}</small><b>${v}<em>${u}</em></b></div>`).join("");
-  const ok = r.eta_cl_max <= LIM;
-  $("feas").className = "badge " + (ok ? "ok" : "warn");
-  $("feas").innerHTML = (ok ? ICON.ok + "<div>Root-first stall: " : ICON.warn + "<div>Tip-loaded: ") +
-    `local cl peaks at 2y/b = ${fmt(r.eta_cl_max, 2)} at CL ${fmt(S.cond.CL_stall_check, 1)} (limit ${LIM})</div>`;
-  let dom = "";
-  if (S.study) {
+  // Spanwise-loading guideline (a load-shape heuristic, not a stall prediction: the model is
+  // linear and inviscid, with no stall or CL_max). A cruise CL above the check CL means the
+  // numbers are a linear extrapolation; say so next to the guideline result.
+  const ok = r.eta_cl_max <= LIM, ext = r.linear_extrapolation === 1;
+  $("feas").className = "badge " + (ok && !ext ? "ok" : "warn");
+  $("feas").innerHTML = (ok && !ext ? ICON.ok : ICON.warn) + "<div>" +
+    (ext ? `<b>Linear model extrapolated:</b> cruise CL ${fmt(r.CL, 3)} at &alpha; ${fmt(r.alpha_deg, 2)}&deg; is above the check CL ${fmt(S.cond.CL_stall_check, 1)}. ` +
+      "The model has no stall or CL<sub>max</sub>, so these numbers are not physical.<br>" : "") +
+    `Spanwise loading guideline ${ok ? "met" : "not met"}: local cl peaks at 2y/b = ${fmt(r.eta_cl_max, 2)} at CL ${fmt(S.cond.CL_stall_check, 1)} ` +
+    `(limit ${LIM}; a load-shape guideline, not a stall prediction)</div>`;
+  let dom;
+  if (studyCurrent()) {
     const n = S.study.filter(q => q.feasible && q.drag_N <= r.drag_N && q.bending_mass_kg <= r.bending_mass_kg && (q.drag_N < r.drag_N || q.bending_mass_kg < r.bending_mass_kg)).length;
-    dom = n === 0 ? (ok ? "Not beaten by any feasible study design on both drag and mass." : "Not beaten on drag and mass, but fails the stall guideline.")
-      : `${n} feasible study design${n > 1 ? "s are" : " is"} lighter and lower-drag than this one.`;
-  }
+    dom = n === 0 ? (ok ? "Not beaten by any study design that meets the loading guideline, on both drag and mass." : "Not beaten on drag and mass, but misses the loading guideline.")
+      : `${n} study design${n > 1 ? "s" : ""} meeting the loading guideline ${n > 1 ? "are" : "is"} lighter and lower-drag than this one.`;
+    if (ext) dom += " All of these values are linear extrapolations at this cruise CL.";
+  } else dom = {
+    failed: "No comparison: the study failed for the current conditions (see the design-space panel).",
+    pending: "Comparison pending: the study will run for the new conditions.",
+  }[S.studyState] || "Comparison pending: the study is running for the current conditions.";
   $("dom").textContent = dom;
 }
 

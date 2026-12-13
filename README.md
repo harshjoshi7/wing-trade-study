@@ -175,7 +175,10 @@ What the study shows:
 - Incompressible: no Prandtl-Glauert or Gothert correction, so it is not suitable above about Mach 0.4.
 - The structural metric ignores torsion, so it does not penalise sweep fully, and it ignores
   shear webs, skins and fuel/engine relief.
-- The stall constraint is a load-shape heuristic, not a stall prediction.
+- The stall constraint is a load-shape heuristic, not a stall prediction. The app and the report call it the spanwise-loading guideline.
+- When the cruise CL is above the guideline check CL (1.2), the linear model is being extrapolated. CL, α and drag are then not physical: for example, 9,000 kg at 50 m/s, 6,000 m and 15 m² gives CL 7.1 and α above 80°. Each evaluated row carries `linear_extrapolation` (Python CSV and browser). The app and `results/*_pareto_front.md` show a warning. The values are not clipped.
+- The comparison with the study (designs that dominate, front picks, chart) belongs to the conditions it was run for. Changing a condition clears it at once, including during the 0.45 s pause before the re-run, and results from a superseded run are ignored.
+- The study has one state shown by every dependent panel: running (or waiting to re-run), finished, finished with no design meeting the loading guideline, or failed. If the background calculation fails or cannot start, the chart is cleared, the comparison says so, the front buttons (Lowest drag / Balanced / Lightest) are disabled, and a Retry button appears; changing a condition or Reset also starts a new run. The front buttons are enabled only when a finished study for the current conditions has a trade front.
 - The design space is a grid, not an optimiser. Front resolution is limited to the grid spacing.
 
 ## Project layout

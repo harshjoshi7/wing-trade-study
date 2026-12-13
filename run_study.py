@@ -39,6 +39,12 @@ def main(cfg_path):
     par = np.array([r["pareto"] for r in rows], bool)
     feas = np.array([r["feasible"] for r in rows], bool)
     ARs = sorted(set(AR))
+    n_ext = sum(r["linear_extrapolation"] for r in rows)
+    ext_note = (f"WARNING: cruise CL {rows[0]['CL']:.3f} is above the guideline check CL; the linear, inviscid "
+                f"model has no stall or CL_max, so {n_ext} of {len(rows)} results are linear extrapolations, "
+                "not physical predictions.\n\n") if n_ext else ""
+    if n_ext:
+        print(ext_note.strip())
 
     # Figure 1: Pareto front
     fig, ax = plt.subplots(figsize=(8, 5.2), dpi=150)
@@ -66,7 +72,7 @@ def main(cfg_path):
         # No design meets the constraints, so there is no trade front. Keep the evaluated
         # rows (CSV and Figure 1 already written) and skip outputs that need a feasible design.
         with open(f"results/{name}_pareto_front.md", "w", encoding="utf-8") as f:
-            f.write(f"0 feasible designs out of {len(rows)} evaluated: no trade front. "
+            f.write(ext_note + f"0 feasible designs out of {len(rows)} evaluated: no trade front. "
                     f"See {out_csv} for every evaluated design.\n")
         print(f"0 feasible designs out of {len(rows)} evaluated: no trade front; "
               "front-variable and cl-distribution plots skipped")
@@ -113,6 +119,8 @@ def main(cfg_path):
 
     # Summary table of the front
     with open(f"results/{name}_pareto_front.md", "w", encoding="utf-8") as f:
+        f.write(ext_note + "The feasibility column is a spanwise-loading guideline (local cl peak inboard of the limit "
+                "at the check CL), not a stall prediction.\n\n")
         f.write("| AR | Taper | Sweep [deg] | Twist [deg] | Span [m] | CL | alpha [deg] | CD0 | CDi | e | L/D (wing) | Drag [N] | M_root at n [kN m] | Bending mass [kg] | eta at max cl |\n")
         f.write("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
         for r in front:
