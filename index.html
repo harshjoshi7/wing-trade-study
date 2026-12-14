@@ -45,6 +45,7 @@
   .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   button { flex: 1; background: var(--btn); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 7px 8px; cursor: pointer; font: inherit; white-space: nowrap; }
   button:hover { background: #26344a; }
+  button:disabled { opacity: .45; cursor: not-allowed; } button:disabled:hover { background: var(--btn); }
   button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   kbd { background: #243246; border: 1px solid #3a4c66; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: 600 11px var(--mono); color: var(--ink); }
   button kbd { margin-left: 4px; }
@@ -122,15 +123,15 @@
   <h2 style="border:0;padding-top:0;margin-top:12px">Planform</h2>
   <div id="designSliders"></div>
   <div class="row" style="margin-top:6px">
-    <button id="pLowDrag" title="Lowest-drag design on the trade front">Lowest drag</button>
-    <button id="pKnee" title="Front design closest to the ideal corner">Balanced</button>
-    <button id="pLight" title="Lightest design on the trade front">Lightest</button>
+    <button id="pLowDrag" data-title="Lowest-drag design on the trade front" title="Lowest-drag design on the trade front">Lowest drag</button>
+    <button id="pKnee" data-title="Front design closest to the ideal corner" title="Front design closest to the ideal corner">Balanced</button>
+    <button id="pLight" data-title="Lightest design on the trade front" title="Lightest design on the trade front">Lightest</button>
   </div>
 
   <h2>Results</h2>
   <div class="ro" id="key"></div>
   <div id="feas" class="badge"></div>
-  <div id="dom"></div>
+  <div id="dom" aria-live="polite"></div>
   <details><summary>All results</summary><div id="out"></div></details>
 
   <h2>What you see</h2>
@@ -165,10 +166,10 @@
       <option value="AR">Depth: aspect ratio</option><option value="taper">Depth: taper</option>
       <option value="sweep_deg">Depth: sweep</option><option value="twist_deg">Depth: twist</option>
     </select><button id="dsMin" title="Collapse or expand the chart" aria-expanded="true">&minus;</button></div>
-  <div id="dsStatus"></div>
+  <div id="dsStatus" role="status" aria-live="polite"></div>
   <canvas id="ds"></canvas>
-  <div id="dsProg"><span id="dsProgT">Running the 810-design study</span><div class="bar"><i id="dsProgB"></i></div></div>
-  <div id="dsKey"><span class="dot" style="background:#f47230"></span>trade front<span class="dot" style="background:#8b9bb4"></span>feasible<span class="dot" style="background:#3a4250"></span>fails stall guideline<span class="dot" style="background:#fff"></span>current</div>
+  <div id="dsProg"><span id="dsProgT">Running the 810-design study</span><div class="bar"><i id="dsProgB"></i></div><button id="dsRetry" hidden>Retry study</button></div>
+  <div id="dsKey"><span class="dot" style="background:#f47230"></span>trade front<span class="dot" style="background:#8b9bb4"></span>meets loading guideline<span class="dot" style="background:#3a4250"></span>misses loading guideline<span class="dot" style="background:#fff"></span>current</div>
 </section>
 <div id="tip" hidden></div>
 <div id="help" role="dialog" aria-modal="true" aria-labelledby="helpT">
@@ -182,7 +183,7 @@
       <tr><td><kbd>H</kbd> / <kbd>Esc</kbd></td><td>Show or hide this help</td></tr>
     </table>
     <p class="note">The wing is coloured by local cl over wing CL at the chosen CL: blue is lightly loaded, orange highly loaded.
-      The stall guideline asks for the cl peak inboard of the dashed line, so the root stalls first.</p>
+      The spanwise-loading guideline asks for the cl peak inboard of the dashed line, a load shape that favours root-first stall. It is a guideline, not a stall prediction: the model has no stall or CL<sub>max</sub>.</p>
   </div>
 </div>
 
