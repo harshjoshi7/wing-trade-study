@@ -1,6 +1,6 @@
 // Wing analysis in the browser: a line-by-line port of the Python package wingtrade/
 // (geometry, vortex-lattice method, Raymer drag build-up, bending-material mass, study).
-// tests/js/check_port.mjs checks it against the Python results for all 810 study designs.
+// tests/js/check_port.mjs checks it against the Python results for every study design.
 // Units SI; body axes x aft, y starboard, z up.
 
 export const G0 = 9.80665;
@@ -238,6 +238,17 @@ export function evaluate(design, cond, mesh = [60, 4], keep = false) {
     linear_extrapolation: CL > CLc ? 1 : 0 };
   if (keep) Object.assign(r, { _wing: wing, _sol: sol, _q: q, _alpha: alpha, _cruiseGs: Gs, _clCheck: clc, _CLcheck: CLc, _loadN: l, _bm: bm });
   return r;
+}
+
+// variables at (or beyond) the edge of the studied range, as wingtrade.study.at_limits
+export function atLimits(design, grid) {
+  const out = {};
+  for (const [k, v] of Object.entries(grid)) {
+    const lo = Math.min(...v), hi = Math.max(...v);
+    if (lo === hi) continue;
+    if (design[k] <= lo) out[k] = "low"; else if (design[k] >= hi) out[k] = "high";
+  }
+  return out;
 }
 
 export function paretoMask(F) {

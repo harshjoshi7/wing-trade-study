@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Wing trade study: interactive 3D explorer</title>
-<meta name="description" content="Reshape a wing and see its lift, drag and bending loads solved live with a vortex-lattice method, across 810 study designs.">
+<meta name="description" content="Reshape a wing and see its lift, drag and bending loads solved live with a vortex-lattice method, across 1,350 study designs.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Wing trade study: interactive 3D explorer">
-<meta property="og:description" content="Reshape a wing and see its lift, drag and bending loads solved live with a vortex-lattice method, across 810 study designs.">
+<meta property="og:description" content="Reshape a wing and see its lift, drag and bending loads solved live with a vortex-lattice method, across 1,350 study designs.">
 <meta property="og:url" content="https://harshjoshi7.github.io/wing-trade-study/">
 <meta property="og:image" content="https://harshjoshi7.github.io/wing-trade-study/preview.jpg">
 <meta property="og:image:width" content="1200">
@@ -74,7 +74,7 @@
   .badge svg { flex: none; margin-top: 1px; }
   .badge.ok { background: rgba(126,226,160,.09); color: var(--ok); border: 1px solid rgba(126,226,160,.3); }
   .badge.warn { background: rgba(255,180,84,.1); color: var(--warn); border: 1px solid rgba(255,180,84,.35); }
-  #dom { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  #dom, #lim { color: var(--muted); font-size: 12px; margin-top: 6px; }
   .chk { display: flex; gap: 7px; align-items: flex-start; font-size: 12px; margin: 7px 0 0; cursor: pointer; }
   .chk input { accent-color: var(--accent); margin: 2px 0 0; }
   .chk kbd { margin-left: auto; }
@@ -90,7 +90,7 @@
   #dsHead { padding: 9px 10px 4px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   #dsHead b { font-size: 12px; font-weight: 600; flex: 1; }
   #dsHead select { flex: none; }
-  #dsStatus { color: var(--muted); font-size: 11px; padding: 0 12px; }
+  #dsStatus, #dsLim { color: var(--muted); font-size: 11px; padding: 0 12px; }
   #ds { flex: 1; width: 100%; min-height: 0; display: block; }
   #dsProg { position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%); width: 60%; text-align: center; color: var(--muted); font-size: 12px; }
   #dsProg .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 8px; }
@@ -102,7 +102,7 @@
   #hint { position: fixed; right: 12px; top: 12px; color: var(--muted); font-size: 11px; background: var(--panel); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; }
   #dsMin { flex: none; padding: 2px 9px; }
   #dsBox.min { height: auto; }
-  #dsBox.min #ds, #dsBox.min #dsKey, #dsBox.min #dsStatus, #dsBox.min #zKey, #dsBox.min #dsProg { display: none; }
+  #dsBox.min #ds, #dsBox.min #dsKey, #dsBox.min #dsStatus, #dsBox.min #dsLim, #dsBox.min #zKey, #dsBox.min #dsProg { display: none; }
 
   #help { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(5,8,14,0.6); z-index: 20; }
   #help.open { display: flex; }
@@ -141,6 +141,7 @@
   <div class="ro" id="key"></div>
   <div id="feas" class="badge"></div>
   <div id="dom" aria-live="polite"></div>
+  <div id="lim"></div>
   <details><summary>All results</summary><div id="out"></div></details>
 
   <h2>What you see</h2>
@@ -156,11 +157,11 @@
   <h2>Flight condition</h2>
   <div id="condSliders"></div>
   <div class="row" style="margin-top:6px"><button id="resetCond">Reset to study case</button></div>
-  <div class="note">Changing the condition re-runs all 810 study designs in the background.</div>
+  <div class="note">Changing the condition re-runs all 1,350 study designs in the background.</div>
 
   <div class="note">
     The numbers come from the same solver as the Python study, ported to JavaScript; it reproduces all
-    810 Python results to about 1e-14 (<code>tests/js/check_port.mjs</code>). The flow particles use the same
+    1,350 Python results to about 1e-14 (<code>tests/js/check_port.mjs</code>). The flow particles use the same
     vortex solution with a smoothed core and are for illustration only. Linear, inviscid lift: no stall,
     no compressibility beyond the drag form factor. Bending material is a ranking metric, not a wing weight.
     <br><a href="https://github.com/harshjoshi7/wing-trade-study">Source and validation</a>
@@ -176,8 +177,9 @@
       <option value="sweep_deg">Depth: sweep</option><option value="twist_deg">Depth: twist</option>
     </select><button id="dsMin" title="Collapse or expand the chart" aria-expanded="true">&minus;</button></div>
   <div id="dsStatus" role="status" aria-live="polite"></div>
+  <div id="dsLim"></div>
   <canvas id="ds"></canvas>
-  <div id="dsProg"><span id="dsProgT">Running the 810-design study</span><div class="bar"><i id="dsProgB"></i></div><button id="dsRetry" hidden>Retry study</button></div>
+  <div id="dsProg"><span id="dsProgT">Running the study</span><div class="bar"><i id="dsProgB"></i></div><button id="dsRetry" hidden>Retry study</button></div>
   <div id="dsKey"><span class="dot" style="background:#f47230"></span>trade front<span class="dot" style="background:#8b9bb4"></span>meets loading guideline<span class="dot" style="background:#3a4250"></span>misses loading guideline<span class="dot" style="background:#fff"></span>current</div>
 </section>
 <div id="tip" hidden></div>
