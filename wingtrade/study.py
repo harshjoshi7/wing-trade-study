@@ -66,6 +66,19 @@ def pareto_mask(F):
     return mask
 
 
+def at_limits(design, grid):
+    """Design variables at (or beyond) the edge of the studied range: {name: "low" or "high"}.
+    A better value could lie outside the range. Variables with a single grid value are fixed."""
+    out = {}
+    for k, v in grid.items():
+        if len(set(v)) > 1:
+            if design[k] <= min(v):
+                out[k] = "low"
+            elif design[k] >= max(v):
+                out[k] = "high"
+    return out
+
+
 def run(config_path, out_csv):
     cfg = json.load(open(config_path))
     cond, grid = cfg["condition"], cfg["grid"]
@@ -77,6 +90,7 @@ def run(config_path, out_csv):
     eta_max = cfg.get("constraints", {}).get("eta_cl_peak_max", 1.0)
     for r in rows:
         r["feasible"] = int(r["eta_cl_max"] <= eta_max)
+        r["n_at_limit"] = len(at_limits(r, grid))
     feas = np.array([r["feasible"] for r in rows], bool)
     F = np.array([[r["drag_N"], r["bending_mass_kg"]] for r in rows])
     mask = np.zeros(len(rows), bool)

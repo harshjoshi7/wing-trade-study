@@ -11,7 +11,7 @@ import run_study  # noqa: E402
 
 def test_zero_feasible_designs(tmp_path, monkeypatch, capsys):
     cfg = json.loads((ROOT / "configs" / "light_twin.json").read_text())
-    # AR 6, taper 0.25, no sweep, no twist: misses the stall-progression guideline.
+    # AR 6, taper 0.1, no sweep, no twist: misses the stall-progression guideline.
     for k, v in cfg["grid"].items():
         cfg["grid"][k] = v[:1]
     path = tmp_path / "one.json"

@@ -73,7 +73,7 @@ def elliptic_wing():
 def vlm_vs_llt():
     """Independent solver cross-check for straight, near-elliptic-loaded wings."""
     out = []
-    for AR, taper in [(20.0, 0.4), (12.0, 0.4)]:
+    for AR, taper in [(20.0, 0.4), (12.0, 0.4), (12.0, 0.15)]:
         w = Wing(S=1.0, AR=AR, taper=taper)
         s = solve(w, 120, 4)
         CL_llt, _, e_llt = solve_llt(w, 1.0)

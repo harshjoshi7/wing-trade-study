@@ -17,6 +17,8 @@
 | Taper 0.4 AR 20: e VLM vs LLT | 0.976566 | 0.964897 | 1.21e-02 | 1.5e-02 | PASS | Own Glauert lifting-line solver (Anderson, Fundamentals of Aerodynamics, Sec. 5.3) |
 | Taper 0.4 AR 12: CL_alpha VLM vs LLT | 5.20301 | 5.33777 | 2.52e-02 | 3.5e-02 | PASS | Own Glauert lifting-line solver (Anderson, Fundamentals of Aerodynamics, Sec. 5.3) (LLT over-predicts lift slope as AR falls (no chordwise effects)) |
 | Taper 0.4 AR 12: e VLM vs LLT | 0.988655 | 0.979127 | 9.73e-03 | 1.5e-02 | PASS | Own Glauert lifting-line solver (Anderson, Fundamentals of Aerodynamics, Sec. 5.3) |
+| Taper 0.15 AR 12: CL_alpha VLM vs LLT | 5.17697 | 5.31889 | 2.67e-02 | 3.5e-02 | PASS | Own Glauert lifting-line solver (Anderson, Fundamentals of Aerodynamics, Sec. 5.3) (LLT over-predicts lift slope as AR falls (no chordwise effects)) |
+| Taper 0.15 AR 12: e VLM vs LLT | 0.957874 | 0.950596 | 7.66e-03 | 1.5e-02 | PASS | Own Glauert lifting-line solver (Anderson, Fundamentals of Aerodynamics, Sec. 5.3) |
 | Mesh: default 60x4 CL_alpha vs Richardson extrapolation | 4.94669 | 4.91205 | 7.05e-03 | 1.0e-02 | PASS | Richardson extrapolation from 30/60/120 spanwise strips (observed order p = 0.94) |
 | Elliptic load: root bending moment | 0.16679 | 0.167764 | 5.81e-03 | 1.0e-02 | PASS | Statics: centroid of half-ellipse at 4s/(3 pi) |
 | Turbulent Cf at Re = 1e+06: Raymer vs Karman-Schoenherr | 0.00447076 | 0.00441328 | 1.30e-02 | 3.0e-02 | PASS | Schoenherr (1932) mean turbulent skin friction (independent correlation) |
@@ -36,4 +38,4 @@
 | 5 | 1 | 45 | 3.1952 | 3.3605 | -4.9% |
 | 12 | 0.3 | 20 | 5.0160 | 5.1104 | -1.8% |
 
-**22 of 22 cases passed.**
+**24 of 24 cases passed.**

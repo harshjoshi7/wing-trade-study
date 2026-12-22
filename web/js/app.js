@@ -3,7 +3,7 @@
 // particles use the same vortex solution with a smoothed vortex core, for illustration only.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { evaluate } from "./wing.js";
+import { evaluate, atLimits } from "./wing.js";
 import { CONFIG } from "./config.js";
 
 const $ = id => document.getElementById(id);
@@ -427,6 +427,7 @@ function setStudyState(state, status, progressText = "") {
   if (busy && state !== "running") $("dsProgB").style.transform = "scaleX(0)";
   $("dsProgT").textContent = progressText;
   $("dsRetry").hidden = state !== "failed";
+  $("dsLim").textContent = "";
   if (state !== "done" && state !== "empty") ds.set([]);            // no chart data that is not current
   updatePanel();
 }
@@ -446,7 +447,7 @@ function runStudy() {
   stopWorker();
   const id = ++studyId, cond = { ...S.cond }, key = condKey(cond);
   S.study = null; S.studyKey = null;
-  setStudyState("running", "Running 810 designs...");
+  setStudyState("running", `Running ${Object.values(CONFIG.grid).reduce((n, v) => n * v.length, 1)} designs...`);
   try {
     worker = new Worker(new URL("./study-worker.js", import.meta.url), { type: "module" });
   } catch (err) {
@@ -463,6 +464,8 @@ function runStudy() {
       setStudyState(np ? "done" : "empty", `${rs.length} designs, ${nf} meet the loading guideline, ${np} on the front` +
         (nx ? ` (linear model extrapolated for ${nx})` : "") + (np ? "" : ": no trade front at these conditions"));
       ds.set(rs);
+      const lims = rs.filter(r => r.pareto).map(r => atLimits(r, CONFIG.grid)), count = k => lims.filter(x => x[k]).length;
+      if (np) $("dsLim").textContent = `Front designs at a range edge: aspect ratio ${count("AR")}, taper ${count("taper")}, sweep ${count("sweep_deg")}, twist ${count("twist_deg")}`;
     }
   };
   worker.onerror = e => { e.preventDefault?.(); studyFailed(id, e.message || "the background worker stopped with an error"); };
@@ -558,6 +561,14 @@ function syncFrontButtons() {                                           // usabl
       S.studyState === "empty" ? "Unavailable: no study design meets the loading guideline" : "Unavailable until the study has finished");
   }
 }
+// how each edge of the study grid is described
+const edge = (k, f) => Math[f](...CONFIG.grid[k]);
+const LIMIT_TEXT = {
+  AR: { low: `lowest aspect ratio (${edge("AR", "min")})`, high: `highest aspect ratio (${edge("AR", "max")})` },
+  taper: { low: `lowest taper (${edge("taper", "min")})`, high: `highest taper (${edge("taper", "max")})` },
+  sweep_deg: { low: `least sweep (${edge("sweep_deg", "min")}\u00b0)`, high: `most sweep (${edge("sweep_deg", "max")}\u00b0)` },
+  twist_deg: { low: `most washout (${edge("twist_deg", "min")}\u00b0)`, high: `least washout (${edge("twist_deg", "max")}\u00b0)` },
+};
 function updatePanel() {
   syncFrontButtons();
   const r = S.r; if (!r) return;
@@ -595,6 +606,8 @@ function updatePanel() {
     pending: "Comparison pending: the study will run for the new conditions.",
   }[S.studyState] || "Comparison pending: the study is running for the current conditions.";
   $("dom").textContent = dom;
+  const lim = Object.entries(atLimits(S.design, CONFIG.grid)).map(([k, side]) => LIMIT_TEXT[k][side]);
+  $("lim").textContent = lim.length ? `At or beyond the edge of the studied range: ${lim.join(", ")}. A better value could lie outside it.` : "";
 }
 
 // ------------------------------------------------------------------ loop

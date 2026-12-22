@@ -16,7 +16,7 @@ reproduces a published textbook worked example to the printed precision (see Val
 **Interactive 3D explorer:** https://harshjoshi7.github.io/wing-trade-study/. Drag the
 planform sliders and the wing reshapes and re-solves live, coloured by local lift coefficient.
 It shows the span loading against the elliptic ideal, the trailing vortex sheet and flow
-particles. All 810 study designs sit in a 3D design-space plot; click any one to load it.
+particles. All 1,350 study designs sit in a 3D design-space plot; click any one to load it.
 Change the flight condition and the whole study re-runs in the background.
 
 ![Interactive explorer: a 30 deg swept, untwisted wing is tip-loaded](results/explorer_swept.png)
@@ -51,12 +51,12 @@ The explorer (`web/`) runs the same analysis as the Python package, ported line 
 JavaScript (`web/js/wing.js`). `node tests/js/check_port.mjs` re-evaluates every study design
 in the browser code and compares it with `results/light_twin_designs.csv`; pytest runs it too
 when Node.js is installed. Result: [`results/js_port_check.md`](results/js_port_check.md),
-**14 of 14 checks pass**:
+**15 of 15 checks pass**:
 
 | Check | Result |
 |---|---|
-| All 810 designs: CL_alpha, alpha, CD0, CDi, e, drag, root moment, bending mass, Re | largest relative difference 1.5e-13 |
-| cl-peak station, feasibility and Pareto-front membership (front of 58) | identical for every design |
+| All 1,350 designs: CL_alpha, alpha, CD0, CDi, e, drag, root moment, bending mass, Re | largest relative difference 1.5e-13 |
+| cl-peak station, feasibility and Pareto-front membership (front of 64), number of variables at a study limit | identical for every design |
 | Bertin & Cummings Ch. 7 worked example, CL_alpha = 0.0601 per deg | browser 0.06011 |
 | Browser copy of the study configuration | identical to `configs/light_twin.json` |
 
@@ -77,6 +77,9 @@ What is drawn:
 - **Design space:** drag, bending material and a third variable of your choice, coloured
   by trade front, meets loading guideline, and misses it. The panel reports how many feasible
   study designs beat the current design on both drag and mass.
+- **Study limits:** the panel names every variable of the current design that is at or beyond
+  the edge of the studied range, and the chart counts them along the front. A better value
+  could lie outside the range there.
 - **Backdrop:** the dusk sky and cloud deck are scenery only. Press `H` for the keyboard
   controls (`F`, `S`, `L` toggle the overlays, `V` resets the view).
 
@@ -113,7 +116,7 @@ What is drawn:
 ## Validation
 
 `validate.py` runs every reference case and writes [`results/validation.md`](results/validation.md).
-The same cases run as `pytest` tests. **22 of 22 pass.**
+The same cases run as `pytest` tests. **24 of 24 pass.**
 
 | Case | Computed | Reference | Error | Source |
 |---|---|---|---|---|
@@ -123,6 +126,7 @@ The same cases run as `pytest` tests. **22 of 22 pass.**
 | Elliptic wing span efficiency, AR 8 and 20 | 0.99946, 1.00002 | 1 | under 0.06% | Lifting-line theory |
 | Elliptic AR 50 lift slope | 6.0315 /rad | 6.0415 /rad | 0.17% | Lifting-line, exact as AR goes to infinity |
 | VLM vs own lifting-line solver, taper 0.4, AR 20 (CL_alpha, e) | 5.599, 0.9766 | 5.668, 0.9649 | 1.2%, 1.2% | Glauert lifting line |
+| Same comparison at taper 0.15, AR 12 (CL_alpha, e) | 5.177, 0.9579 | 5.319, 0.9506 | 2.7%, 0.8% | as above |
 | Mesh: default 60x4 lattice vs Richardson-extrapolated CL_alpha | 4.9467 | 4.9121 | 0.70% | Richardson extrapolation (observed order 0.94) |
 | Elliptic load root bending moment | 0.16679 | 0.16776 | 0.58% | Half-ellipse centroid at 4s/(3 pi) |
 | Raymer turbulent Cf vs Karman-Schoenherr, Re = 1e6, 1e7, 1e8 | | | 1.3-2.6% | Schoenherr (1932) |
@@ -141,25 +145,34 @@ table in `results/validation.md`.
 
 ## Results (configs/light_twin.json)
 
-810 designs were evaluated (AR 6-14, taper 0.25-1.0, sweep 0-20 deg, twist 0 to -4 deg) in about
-15 s. Of these, 734 meet the stall-progression constraint and 58 lie on the Pareto front. Full
+1,350 designs were evaluated (AR 6-14, taper 0.1-1.0, sweep 0-20 deg, twist 0 to -4 deg) in about
+30 s. Of these, 876 meet the stall-progression constraint and 64 lie on the Pareto front. Full
 data: [`results/light_twin_designs.csv`](results/light_twin_designs.csv); front table:
 [`results/light_twin_pareto_front.md`](results/light_twin_pareto_front.md).
 
 | End of the front | AR | Taper | Sweep | Twist | e | Wing L/D | Drag | Bending mass |
 |---|---|---|---|---|---|---|---|---|
-| Lightest | 6 | 0.25 | 0 deg | -4 deg | 0.939 | 22.8 | 2146 N | 31.0 kg |
+| Lightest | 6 | 0.2 | 0 deg | -4 deg | 0.927 | 22.7 | 2161 N | 29.8 kg |
 | Lowest drag | 14 | 0.85 | 20 deg | -4 deg | 0.988 | 34.9 | 1405 N | 176.3 kg |
 
 What the study shows:
 
 - **Aspect ratio dominates both objectives.** The front steps through AR 6 to 14: drag falls
-  by 34% while bending material rises about 5.7x.
+  by 35% while bending material rises about 5.9x.
 - **High taper is favoured structurally.** It keeps the root deep and moves load inboard. Without
-  washout, though, it pushes the local cl peak outboard: unconstrained, the whole front sat at
-  taper 0.25 with no twist. The stall constraint makes washout (-2 to -4 deg) necessary at
-  low taper. Washout costs some span efficiency (e drops from 0.97 to about 0.94), and that is
-  the real trade.
+  washout, though, it pushes the local cl peak outboard: without
+  the stall constraint, 57 of 62 front designs sit at the lowest taper, 0.1, mostly with no
+  twist. The constraint makes washout (-2 to -4 deg) necessary at low taper. Washout costs some
+  span efficiency, and that is the real trade.
+- **The best taper is 0.2 to 0.3 for almost the whole front** (61 of 64 designs). None uses the
+  two lowest studied values, 0.1 and 0.15. An earlier version of the study stopped at taper 0.25,
+  and 33 of its 58 front designs sat on that limit. At equal drag the new front is up to 11%
+  lighter.
+- **Other limits are still active.** 50 of the 64 front designs have a variable at the edge of
+  its range: aspect ratio 18, sweep 32, twist 30, taper none. The two ends in aspect ratio are the
+  ends of the trade itself. The -4 deg washout limit matters: a coarser trial with up to -8 deg
+  found lighter, more tapered wings that also meet the constraint, at higher drag. The last column
+  of the front table lists the limits design by design.
 - **Small amounts of sweep appear on the front** because, on a highly tapered wing, aft sweep
   moves load outboard (raising e) and slightly lowers Raymer's form factor. Sweep's real
   low-speed penalties are not modelled: reduced CL_max, tip-stall tendency, aeroelasticity and

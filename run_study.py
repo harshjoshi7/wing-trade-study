@@ -8,7 +8,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from wingtrade.study import run, evaluate
+from wingtrade.study import run, evaluate, at_limits
 from wingtrade.geometry import Wing
 from wingtrade.vlm import solve
 from wingtrade.atmosphere import isa, G0
@@ -93,7 +93,8 @@ def main(cfg_path):
 
     # Figure 3: spanwise cl distribution of three front designs
     import json
-    cond = json.load(open(cfg_path))["condition"]
+    cfg = json.load(open(cfg_path))
+    cond, grid = cfg["condition"], cfg["grid"]
     T, p, rho, a, mu = isa(cond["h"])
     q = 0.5 * rho * cond["V"] ** 2
     picks = [front[0], front[len(front) // 2], front[-1]]
@@ -121,12 +122,18 @@ def main(cfg_path):
     with open(f"results/{name}_pareto_front.md", "w", encoding="utf-8") as f:
         f.write(ext_note + "The feasibility column is a spanwise-loading guideline (local cl peak inboard of the limit "
                 "at the check CL), not a stall prediction.\n\n")
-        f.write("| AR | Taper | Sweep [deg] | Twist [deg] | Span [m] | CL | alpha [deg] | CD0 | CDi | e | L/D (wing) | Drag [N] | M_root at n [kN m] | Bending mass [kg] | eta at max cl |\n")
-        f.write("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
-        for r in front:
+        lim = [at_limits(r, grid) for r in front]
+        names = dict(AR="aspect ratio", taper="taper", sweep_deg="sweep", twist_deg="twist")
+        f.write(f"{sum(bool(x) for x in lim)} of {len(front)} front designs have a variable at the edge of the studied range ("
+                + ", ".join(f"{n} {sum(k in x for x in lim)}" for k, n in names.items())
+                + "). For these, a better value could lie outside the range.\n\n")
+        f.write("| AR | Taper | Sweep [deg] | Twist [deg] | Span [m] | CL | alpha [deg] | CD0 | CDi | e | L/D (wing) | Drag [N] | M_root at n [kN m] | Bending mass [kg] | eta at max cl | At study limit |\n")
+        f.write("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n")
+        for r, x in zip(front, lim):
             f.write(f"| {r['AR']:g} | {r['taper']} | {r['sweep_deg']} | {r['twist_deg']} | {r['b_m']:.2f} | {r['CL']:.3f} | "
                     f"{r['alpha_deg']:.2f} | {r['CD0']:.5f} | {r['CDi']:.5f} | {r['e']:.3f} | {r['L_over_D']:.1f} | "
-                    f"{r['drag_N']:.0f} | {r['M_root_Nm']/1e3:.1f} | {r['bending_mass_kg']:.1f} | {r['eta_cl_max']:.2f} |\n")
+                    f"{r['drag_N']:.0f} | {r['M_root_Nm']/1e3:.1f} | {r['bending_mass_kg']:.1f} | {r['eta_cl_max']:.2f} | "
+                    f"{', '.join(names[k] for k in x) or '-'} |\n")
     print(f"Pareto front: {len(front)} designs -> results/{name}_pareto_front.md")
     print(f"Mach {rows[0]['Mach']:.3f}, cruise CL {rows[0]['CL']:.3f}")
     print(f"Drag range {D.min():.0f}-{D.max():.0f} N; bending mass range {m.min():.1f}-{m.max():.1f} kg")
