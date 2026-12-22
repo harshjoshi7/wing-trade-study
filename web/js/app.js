@@ -186,7 +186,7 @@ function build() {
     cone.position.copy(V3(top[0], top[1], top[2] + 0.011 * b)); dyn.add(cone);
     if (sg > 0) {
       addTag(dyn, V3(top[0], top[1], top[2] + 0.07 * b), `Peak cl ${fmt(cl[pk], 2)}`, `at 2y/b = ${fmt(etaPk, 2)} (limit ${LIM})`, ok ? "#7ee2a0" : "#ffb454", 18);
-      const t = up(y, 1); addTag(dyn, V3(t[0], t[1], t[2]), `2y/b = ${LIM}`, "stall guideline", null, 26);
+      const t = up(y, 1); addTag(dyn, V3(t[0], t[1], t[2]), `2y/b = ${LIM}`, "loading guideline", null, 26);
     }
   }
 

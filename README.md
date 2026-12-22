@@ -75,7 +75,7 @@ What is drawn:
   lumped into one horseshoe vortex with a smoothed core so speeds stay finite. These are
   illustrative only; no number in the panel depends on them.
 - **Design space:** drag, bending material and a third variable of your choice, coloured
-  by trade front, feasible, and fails stall guideline. The panel reports how many feasible
+  by trade front, meets loading guideline, and misses it. The panel reports how many feasible
   study designs beat the current design on both drag and mass.
 - **Backdrop:** the dusk sky and cloud deck are scenery only. Press `H` for the keyboard
   controls (`F`, `S`, `L` toggle the overlays, `V` resets the view).
