@@ -14,8 +14,7 @@ import numpy as np
 def solve_llt(wing, alpha, n_terms=60, a0=2.0 * np.pi):
     """Return CL, CDi, e for a symmetric wing at angle `alpha` [rad] (thin aerofoil a0)."""
     n = np.arange(1, 2 * n_terms, 2)                 # odd terms (symmetric loading)
-    th = np.linspace(np.pi / 2, 0, n_terms + 1)[:-1]  # half span, excludes tip
-    th = (th[:-1] + th[1:]) / 2 if False else np.linspace(1e-3, np.pi / 2, n_terms)
+    th = np.linspace(1e-3, np.pi / 2, n_terms)       # half span, excludes tip
     y = -0.5 * wing.b * np.cos(th)
     c = wing.chord(y)
     s = np.sin(th)
