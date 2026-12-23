@@ -213,3 +213,7 @@ web/js/study-worker.js     runs the full study off the main thread
 web/js/config.js           copy of configs/light_twin.json (checked to match)
 tests/js/check_port.mjs    browser solver vs Python on all study designs
 ```
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). three.js keeps its own MIT licence.
