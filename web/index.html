@@ -42,6 +42,9 @@
   .tag i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
   .tag span { display: block; color: var(--muted); font: 11px var(--mono); }
 
+  #no3d { position: fixed; inset: 45% 24px auto; margin: 0; text-align: center; color: var(--ink); font-size: 14px; }
+  @media (min-width: 900px) { #no3d { left: 356px; } }
+
   #panel { position: fixed; top: 12px; left: 12px; width: 320px; max-height: calc(100vh - 24px); overflow: auto; background: var(--panel); z-index: 4;
     backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; scrollbar-width: thin; scrollbar-color: #33435a transparent; }
   #panel.collapsed > :not(header) { display: none; }
@@ -118,7 +121,8 @@
 
   @media (max-width: 899px) {
     #panel { width: auto; right: 12px; max-height: 56vh; top: auto; bottom: 12px; }
-    #dsBox { width: calc(100vw - 24px); height: 36vh; top: 12px; bottom: auto; } #hint { display: none; }
+    #dsBox { width: calc(100vw - 24px); height: 36vh; top: 12px; bottom: auto; }
+    #dsMin { min-width: 44px; min-height: 40px; } #dsBox.min #dsHead { padding-bottom: 9px; } #hint { display: none; }
     /* Phone: with the panel open the chart is hidden so every control can be reached. */
     body:not(.collapsed) #dsBox { display: none; }
   }
@@ -127,6 +131,7 @@
 <body>
 <canvas id="view" aria-label="3D view of the wing and its flow"></canvas>
 <div id="tags"><svg></svg></div>
+<p id="no3d" role="status" hidden>This browser cannot show the 3D view or the design chart (WebGL is off). The numbers and the three design buttons in the panel still work.</p>
 <aside id="panel">
   <header>
     <h1>Wing trade study<small>Vortex-lattice aerodynamics, drag build-up and bending structure, live</small></h1>

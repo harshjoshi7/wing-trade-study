@@ -79,8 +79,11 @@ const naca = (s, t) => 5 * t * (0.2969 * Math.sqrt(s) - 0.126 * s - 0.3516 * s *
 
 // ------------------------------------------------------------------ main 3D view
 const canvas = $("view");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+let renderer = null;                                          // stays null without WebGL: the numbers still work
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+} catch { $("no3d").hidden = false; $("tags").hidden = true; $("hint").hidden = true; }
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 6000);
 // backdrop: dusk sky over a cloud deck (dark enough for the additive flow lines and vortex sheet to read)
@@ -235,8 +238,9 @@ function build() {
 function frame() {
   const w = S.r._wing, b = w.b;
   const xc = 0.5 * (w.x_le(0.5 * b) + w.chord(0.5 * b)) * 0.5 + 0.25 * w.c_root;
+  const far = Math.min(3, Math.max(1, 1.5 * canvas.clientHeight / canvas.clientWidth));   // a tall, narrow screen needs more distance to show the whole span
   controls.target.copy(V3(xc, 0, 0));
-  camera.position.copy(V3(xc - 1.75 * b, -1.15 * b, 1.0 * b));
+  camera.position.copy(V3(xc - 1.75 * b * far, -1.15 * b * far, 1.0 * b * far));
   floor.position.y = -4 * b;
   S.framed = true;
 }
@@ -333,8 +337,8 @@ const flow = (() => {
 
 // ------------------------------------------------------------------ design-space inset (3D)
 const ds = (() => {
-  const cv = $("ds"), rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
-  rd.setPixelRatio(Math.min(devicePixelRatio, 2));
+  const cv = $("ds"), rd = renderer && new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+  rd?.setPixelRatio(Math.min(devicePixelRatio, 2));
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, 0.1, 200);
   cam.position.set(14, 9, 15);
   const oc = new OrbitControls(cam, cv); oc.enableDamping = true; oc.target.set(0, -1.2, 0); oc.autoRotate = true; oc.autoRotateSpeed = 0.6;
@@ -402,8 +406,8 @@ const ds = (() => {
   return {
     set(rs) { rows = rs; draw(); },
     rows: () => rows, draw, marker,
-    resize() { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; rd.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); },
-    render() { oc.update(); ring.rotation.y += 0.01; rd.render(sc, cam); },
+    resize() { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return; rd?.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); },
+    render() { oc.update(); ring.rotation.y += 0.01; rd?.render(sc, cam); },
   };
 })();
 
@@ -543,11 +547,12 @@ addEventListener("keydown", e => {
   else if (k === "f") toggleShow("flow"); else if (k === "s") toggleShow("sheet"); else if (k === "l") toggleShow("load");
   else if (k === "v") { S.framed = false; frame(); } else if (k === "p") setCollapsed(!$("panel").classList.contains("collapsed"));
 });
-$("dsMin").addEventListener("click", () => {
-  const min = $("dsBox").classList.toggle("min");
+function foldChart(min) {
+  $("dsBox").classList.toggle("min", min);
   $("dsMin").innerHTML = min ? "+" : "&minus;"; $("dsMin").setAttribute("aria-expanded", String(!min));
-  resize();
-});
+}
+$("dsMin").addEventListener("click", () => { foldChart(!$("dsBox").classList.contains("min")); resize(); });
+if (innerWidth < 900 || !renderer) foldChart(true);                // on a phone the open chart covers the wing
 
 const ICON = {
   ok: `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
@@ -613,7 +618,7 @@ function updatePanel() {
 // ------------------------------------------------------------------ loop
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
-  renderer.setSize(w, h, false); camera.aspect = w / h;
+  renderer?.setSize(w, h, false); camera.aspect = w / h;
   const off = $("panel").classList.contains("collapsed") || w < 900 ? 0 : 166;
   if (off) camera.setViewOffset(w, h, -off, 0, w, h); else camera.clearViewOffset();
   camera.updateProjectionMatrix(); ds.resize();
@@ -626,7 +631,7 @@ function loop(now) {
   flow.step(dt);
   controls.update();
   sky.position.copy(camera.position);
-  renderer.render(scene, camera);
+  renderer?.render(scene, camera);
   layoutTags();
   ds.render();
   requestAnimationFrame(loop);
