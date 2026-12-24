@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wing trade study: interactive 3D explorer</title>
+<title>Wing trade study: 1,350 wings on one chart</title>
 <meta name="description" content="Reshape a wing and see its lift, drag and bending loads solved live with a vortex-lattice method, across 1,350 study designs.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Wing trade study: interactive 3D explorer">
+<meta property="og:title" content="Wing trade study: 1,350 wings on one chart">
 <meta property="og:description" content="Reshape a wing and see its lift, drag and bending loads solved live with a vortex-lattice method, across 1,350 study designs.">
 <meta property="og:url" content="https://harshjoshi7.github.io/wing-trade-study/">
 <meta property="og:image" content="https://harshjoshi7.github.io/wing-trade-study/preview.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 18 L16 12 L30 18 L16 16 Z' fill='%2379c0ff'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 18 L16 12 L30 18 L16 16 Z' fill='%23c8102e'/></svg>">
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -25,188 +25,150 @@
 } }
 </script>
 <style>
-  :root { --ink: #eef3f8; --muted: #9fb3c8; --panel: rgba(12, 17, 25, 0.74); --line: rgba(255,255,255,0.12); --accent: #ffd84d;
-          --ok: #7ee2a0; --warn: #ffb454; --field: #18212e; --btn: #1c2735; --mono: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+  @font-face { font-family: Cabin; font-weight: 400; src: url(fonts/cabin-latin-400-normal.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: Cabin; font-weight: 600; src: url(fonts/cabin-latin-600-normal.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: Cabin; font-weight: 700; src: url(fonts/cabin-latin-700-normal.woff2) format("woff2"); font-display: swap; }
+  :root { --ink: #17442f; --red: #c8102e; --paper: #f1f7ec; --card: #fafcf7; --rule: #a5cf97; }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; color: var(--ink); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  ::selection { background: rgba(255,216,77,.35); color: #fff; }
-  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  #tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
-  #tags svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #tags line { stroke: rgba(238,243,248,.55); stroke-width: 1; }
-  #tags circle { fill: var(--ink); }
-  .tag { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; background: rgba(10,14,21,.72); backdrop-filter: blur(6px);
-         border: 1px solid var(--line); border-radius: 7px; padding: 3px 8px 4px; font-size: 11.5px; line-height: 1.3; }
-  .tag b { font-weight: 600; display: flex; align-items: center; gap: 6px; }
-  .tag i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
-  .tag span { display: block; color: var(--muted); font: 11px var(--mono); }
+  body { margin: 0; background: var(--card); color: var(--ink); font: 17px/1.4 Cabin, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: clamp(30px, 3.7vw, 48px); line-height: 1.08; font-weight: 700; }
+  h2 { font-size: 24px; line-height: 1.2; font-weight: 700; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; padding: 4px 0; font-weight: 600; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; text-decoration-color: var(--rule); }
+  button:hover:not(:disabled) { text-decoration-color: currentColor; } button:disabled { opacity: 0.45; cursor: default; }
+  a { color: inherit; text-underline-offset: 4px; }
+  :focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
 
-  #no3d { position: fixed; inset: 45% 24px auto; margin: 0; text-align: center; color: var(--ink); font-size: 14px; }
-  @media (min-width: 900px) { #no3d { left: 356px; } }
+  #top { position: relative; min-height: max(100vh, 640px); background: var(--paper); }
+  #paper { position: absolute; inset: 0; }
+  #chart { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #head { position: absolute; left: 28px; top: 20px; right: 410px; pointer-events: none; }
+  #head > * { background: var(--paper); width: fit-content; max-width: 100%; padding: 4px 8px; }
+  #dsStatus { margin-top: 4px; } #dsBox[data-state=failed] #dsStatus { color: var(--red); font-weight: 600; }
+  #dsProg { height: 6px; width: 240px !important; padding: 0 !important; margin: 4px 0 0 8px; border: 1px solid var(--ink); } #dsProg i { display: block; height: 100%; background: var(--ink); transform-origin: left; transform: scaleX(0); }
+  #dsRetry { pointer-events: auto; margin-left: 8px; color: var(--red); }
+  #labels button { position: absolute; transform: translateY(-50%); background: var(--paper); padding: 3px 7px; white-space: nowrap; }
+  #tip { position: fixed; z-index: 5; max-width: 300px; background: #fff; border: 1.5px solid var(--ink); padding: 8px 12px; pointer-events: none; font-size: 15px; }
 
-  #panel { position: fixed; top: 12px; left: 12px; width: 320px; max-height: calc(100vh - 24px); overflow: auto; background: var(--panel); z-index: 4;
-    backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; scrollbar-width: thin; scrollbar-color: #33435a transparent; }
-  #panel.collapsed > :not(header) { display: none; }
-  header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  h1 { font-size: 15px; margin: 0; letter-spacing: .2px; }
-  h1 small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; }
-  #panelToggle { flex: none; background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 6px; width: 28px; height: 28px; cursor: pointer; }
-  h2, .sl label { display: block; color: var(--muted); font-size: 11px; margin: 14px 0 4px; text-transform: uppercase; letter-spacing: .5px; font-weight: 400; }
-  h2 { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
-  .sl label { margin: 9px 0 3px; }
-  .sl label span { float: right; color: var(--ink); text-transform: none; letter-spacing: 0; font-variant-numeric: tabular-nums; }
-  input[type=range] { width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
-  select { background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; font: inherit; }
-  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-  button { flex: 1; background: var(--btn); color: var(--ink); border: 1px solid var(--line); border-radius: 7px; padding: 7px 8px; cursor: pointer; font: inherit; white-space: nowrap; }
-  button:hover { background: #26344a; }
-  button:disabled { opacity: .45; cursor: not-allowed; } button:disabled:hover { background: var(--btn); }
-  button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  kbd { background: #243246; border: 1px solid #3a4c66; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; font: 600 11px var(--mono); color: var(--ink); }
-  button kbd { margin-left: 4px; }
-  .ro { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
-  .ro div { background: rgba(255,255,255,.035); border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; }
-  .ro small { display: block; color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .4px; }
-  .ro b { font: 600 14px var(--mono); }
-  .ro b em { font-style: normal; font-weight: 400; color: var(--muted); font-size: 11px; margin-left: 3px; }
-  #out { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 12px; font-variant-numeric: tabular-nums; margin-top: 8px; }
-  #out div:nth-child(odd) { color: var(--muted); }
-  details { margin-top: 10px; }
-  summary { cursor: pointer; list-style: none; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; display: flex; justify-content: space-between; }
-  summary::-webkit-details-marker { display: none; }
-  summary::after { content: "+"; font: 600 13px var(--mono); }
-  details[open] summary::after { content: "\2212"; }
-  .badge { margin-top: 10px; padding: 7px 9px; border-radius: 7px; font-size: 12px; display: flex; gap: 7px; align-items: flex-start; }
-  .badge svg { flex: none; margin-top: 1px; }
-  .badge.ok { background: rgba(126,226,160,.09); color: var(--ok); border: 1px solid rgba(126,226,160,.3); }
-  .badge.warn { background: rgba(255,180,84,.1); color: var(--warn); border: 1px solid rgba(255,180,84,.35); }
-  #dom, #lim { color: var(--muted); font-size: 12px; margin-top: 6px; }
-  .chk { display: flex; gap: 7px; align-items: flex-start; font-size: 12px; margin: 7px 0 0; cursor: pointer; }
-  .chk input { accent-color: var(--accent); margin: 2px 0 0; }
-  .chk kbd { margin-left: auto; }
-  .legend { height: 8px; border-radius: 3px; background: linear-gradient(90deg, #2f7fd9, #d9dde3, #ea6a2a); margin-top: 6px; }
-  .legend-l { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: 2px; }
-  .key { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 4px; }
-  .note { color: var(--muted); font-size: 11.5px; margin-top: 10px; }
-  .note code { font: 11px var(--mono); }
-  a { color: #8cc8ff; text-underline-offset: 2px; }
+  #panel { position: relative; margin-left: auto; width: 382px; padding: 26px 26px 34px; background: var(--card); min-height: max(100vh, 640px); }
+  #plan { display: block; width: 100%; height: 170px; touch-action: none; }
+  #plan .edge { fill: #fff; stroke: var(--red); stroke-width: 2.5; stroke-linejoin: round; }
+  #plan .grip { fill: #fff; stroke: var(--red); stroke-width: 2.5; cursor: grab; } #plan .grip:hover, #plan .grip.on { fill: var(--red); }
+  #plan .dim { stroke: var(--ink); stroke-width: 1.5; fill: none; } #plan text { font-weight: 600; fill: var(--ink); }
+  #key { margin: 14px 0 0; border-top: 1.5px solid var(--ink); }
+  #key div { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1.5px solid var(--ink); padding: 5px 0; }
+  #key b { font-size: 27px; line-height: 1.25; font-weight: 700; } #key em { font-style: normal; margin-left: 5px; }
+  #feas, #dom, #lim { margin-top: 10px; font-size: 16px; } #feas.warn { color: var(--red); font-weight: 600; }
 
-  #dsBox { position: fixed; right: 12px; bottom: 12px; width: min(440px, 46vw); height: min(380px, 52vh); background: var(--panel); backdrop-filter: blur(10px);
-           border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; }
-  #dsHead { padding: 9px 10px 4px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-  #dsHead b { font-size: 12px; font-weight: 600; flex: 1; }
-  #dsHead select { flex: none; }
-  #dsStatus, #dsLim { color: var(--muted); font-size: 11px; padding: 0 12px; }
-  #ds { flex: 1; width: 100%; min-height: 0; display: block; }
-  #dsProg { position: absolute; left: 50%; top: 55%; transform: translate(-50%, -50%); width: 60%; text-align: center; color: var(--muted); font-size: 12px; }
-  #dsProg .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; margin-top: 8px; }
-  #dsProg .bar i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; transform: scaleX(0); transition: transform .2s ease-out; }
-  #dsKey { color: var(--muted); font-size: 11px; padding: 2px 12px 9px; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 4px 0 10px; vertical-align: middle; }
-  .dot:first-child { margin-left: 0; }
-  #tip { position: fixed; z-index: 10; pointer-events: none; background: #121a26; border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; font-size: 12px; max-width: 320px; }
-  #hint { position: fixed; right: 12px; top: 12px; color: var(--muted); font-size: 11px; background: var(--panel); backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; }
-  #dsMin { flex: none; padding: 2px 9px; }
-  #dsBox.min { height: auto; }
-  #dsBox.min #ds, #dsBox.min #dsKey, #dsBox.min #dsStatus, #dsBox.min #dsLim, #dsBox.min #zKey, #dsBox.min #dsProg { display: none; }
+  /* sliders are rulers with a red pointer */
+  .sl { margin-top: 10px; }
+  .sl label { display: flex; justify-content: space-between; } .sl label span { font-weight: 700; }
+  .sl input { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 26px; margin: 0; cursor: ew-resize;
+    background: linear-gradient(var(--ink), var(--ink)) 0 100% / 100% 1.5px no-repeat, repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 10%) 0 100% / 100% 9px no-repeat, repeating-linear-gradient(90deg, var(--rule) 0 1px, transparent 1px 2%) 0 100% / 100% 5px no-repeat; }
+  .sl input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 20px; margin-top: -4px; background: var(--red); clip-path: polygon(0 0, 100% 0, 100% 40%, 50% 100%, 0 40%); }
+  .sl input::-moz-range-thumb { width: 18px; height: 20px; border: 0; border-radius: 0; background: var(--red); clip-path: polygon(0 0, 100% 0, 100% 40%, 50% 100%, 0 40%); }
 
-  #help { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(5,8,14,0.6); z-index: 20; }
-  #help.open { display: flex; }
-  #help .card { background: #121a26; border: 1px solid var(--line); border-radius: 14px; padding: 22px 26px; max-width: 600px; max-height: 90vh; overflow: auto; }
-  #help h2 { margin: 0 0 12px; font-size: 17px; color: var(--ink); text-transform: none; letter-spacing: 0; border: 0; padding: 0; font-weight: 600; }
-  #help table { border-collapse: collapse; width: 100%; }
-  #help td { padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  #help td:first-child { white-space: nowrap; }
+  #flow { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8px 36px; padding: 40px 28px 20px; border-top: 1.5px solid var(--ink); }
+  #flow h2 { grid-column: 1 / -1; }
+  #stage { position: relative; height: min(72vh, 620px); min-height: 380px; }
+  #view { position: absolute; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; }
+  #no3d { position: absolute; left: 0; top: 30px; max-width: 44ch; border: 1.5px solid var(--ink); padding: 10px 14px; background: #fff; }
+  #tags { position: absolute; inset: 0; pointer-events: none; overflow: hidden; } #tags svg { position: absolute; width: 100%; height: 100%; }
+  #tags line { stroke: var(--ink); stroke-width: 1.2; } #tags circle { fill: var(--ink); }
+  .tag { position: absolute; transform: translate(-50%, -100%); background: var(--card); padding: 1px 6px; text-align: center; white-space: nowrap; line-height: 1.2; }
+  .tag b, .tag span { display: block; } .tag b { font-weight: 700; } .tag span { font-size: 15px; } .tag i { display: none; }
+  .legend { height: 12px; margin-top: 10px; background: linear-gradient(90deg, #2f7fd9, #d9dde3, #ea6a2a); }
+  .legend-l { display: flex; justify-content: space-between; font-size: 15px; }
+  .chk { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; cursor: pointer; } .chk input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--red); flex: none; }
+  .chk u { text-decoration-thickness: 3px; text-underline-offset: 3px; }
+  #resetView { margin-top: 12px; }
 
-  @media (max-width: 899px) {
-    #panel { width: auto; right: 12px; max-height: 56vh; top: auto; bottom: 12px; }
-    #dsBox { width: calc(100vw - 24px); height: 36vh; top: 12px; bottom: auto; }
-    #dsMin { min-width: 44px; min-height: 40px; } #dsBox.min #dsHead { padding-bottom: 9px; } #hint { display: none; }
-    /* Phone: with the panel open the chart is hidden so every control can be reached. */
-    body:not(.collapsed) #dsBox { display: none; }
+  #rest { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 36px; padding: 34px 28px 50px; border-top: 1.5px solid var(--ink); }
+  #out div { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; border-bottom: 1px solid var(--rule); } #out dt, #out dd { margin: 0; } #out dd { font-weight: 600; }
+  #rest p { margin-top: 10px; max-width: 62ch; }
+  @media (max-width: 900px) {
+    #top { min-height: 0; } #paper { position: relative; inset: auto; height: 600px; } #head { left: 10px; right: 10px; top: 10px; }
+    #panel { width: 100%; min-height: 0; padding: 20px 18px 30px; }
+    #flow { grid-template-columns: minmax(0, 1fr); padding: 30px 18px 20px; } #stage { height: 420px; } #rest { padding: 30px 18px 40px; }
+    .tag { font-size: 14px; } .tag span { font-size: 13px; } #labels button { font-size: 15px; }
   }
 </style>
 </head>
 <body>
-<canvas id="view" aria-label="3D view of the wing and its flow"></canvas>
-<div id="tags"><svg></svg></div>
-<p id="no3d" role="status" hidden>This browser cannot show the 3D view or the design chart (WebGL is off). The numbers and the three design buttons in the panel still work.</p>
-<aside id="panel">
-  <header>
-    <h1>Wing trade study<small>Vortex-lattice aerodynamics, drag build-up and bending structure, live</small></h1>
-    <button id="panelToggle" title="Collapse panel" aria-label="Collapse panel">&#8801;</button>
-  </header>
-
-  <h2 style="border:0;padding-top:0;margin-top:12px">Planform</h2>
-  <div id="designSliders"></div>
-  <div class="row" style="margin-top:6px">
-    <button id="pLowDrag" data-title="Lowest-drag design on the trade front" title="Lowest-drag design on the trade front">Lowest drag</button>
-    <button id="pKnee" data-title="Front design closest to the ideal corner" title="Front design closest to the ideal corner">Balanced</button>
-    <button id="pLight" data-title="Lightest design on the trade front" title="Lightest design on the trade front">Lightest</button>
-  </div>
-
-  <h2>Results</h2>
-  <div class="ro" id="key"></div>
-  <div id="feas" class="badge"></div>
-  <div id="dom" aria-live="polite"></div>
-  <div id="lim"></div>
-  <details><summary>All results</summary><div id="out"></div></details>
-
-  <h2>What you see</h2>
-  <div class="sl"><label for="clView">Wing colour: local cl / CL at wing CL<span id="clViewV"></span></label>
-    <input type="range" id="clView" min="0.2" max="1.6" step="0.05"></div>
-  <div class="legend"></div>
-  <div class="legend-l"><span>&le; 0.65 (lightly loaded)</span><span>1.0</span><span>&ge; 1.35 (highly loaded)</span></div>
-  <label class="chk"><input type="checkbox" id="show_load" checked><span><span class="key" style="background:#79c0ff"></span>Span loading at the manoeuvre load (dashed violet: elliptic, same lift)</span><kbd>L</kbd></label>
-  <label class="chk"><input type="checkbox" id="show_sheet" checked><span>Trailing vortex sheet (brightness = shed circulation)</span><kbd>S</kbd></label>
-  <label class="chk"><input type="checkbox" id="show_flow" checked><span>Flow particles at cruise (illustrative)</span><kbd>F</kbd></label>
-  <div class="row" style="margin-top:10px"><button id="resetView">Reset view <kbd>V</kbd></button><button id="helpBtn">Controls <kbd>H</kbd></button></div>
-
-  <h2>Flight condition</h2>
-  <div id="condSliders"></div>
-  <div class="row" style="margin-top:6px"><button id="resetCond">Reset to study case</button></div>
-  <div class="note">Changing the condition re-runs all 1,350 study designs in the background.</div>
-
-  <div class="note">
-    The numbers come from the same solver as the Python study, ported to JavaScript; it reproduces all
-    1,350 Python results to about 1e-14 (<code>tests/js/check_port.mjs</code>). The flow particles use the same
-    vortex solution with a smoothed core and are for illustration only. Linear, inviscid lift: no stall,
-    no compressibility beyond the drag form factor. Bending material is a ranking metric, not a wing weight.
-    <br><a href="https://github.com/harshjoshi7/wing-trade-study">Source and validation</a>
-  </div>
-</aside>
-
-<div id="hint">Drag to orbit &middot; scroll to zoom &middot; right-drag to pan</div>
-
-<section id="dsBox" aria-label="Design space">
-  <div id="dsHead"><b>Design space (3D): click a point to load it</b>
-    <select id="zKey" title="Third axis">
-      <option value="AR">Depth: aspect ratio</option><option value="taper">Depth: taper</option>
-      <option value="sweep_deg">Depth: sweep</option><option value="twist_deg">Depth: twist</option>
-    </select><button id="dsMin" title="Collapse or expand the chart" aria-expanded="true">&minus;</button></div>
-  <div id="dsStatus" role="status" aria-live="polite"></div>
-  <div id="dsLim"></div>
-  <canvas id="ds"></canvas>
-  <div id="dsProg"><span id="dsProgT">Running the study</span><div class="bar"><i id="dsProgB"></i></div><button id="dsRetry" hidden>Retry study</button></div>
-  <div id="dsKey"><span class="dot" style="background:#f47230"></span>trade front<span class="dot" style="background:#8b9bb4"></span>meets loading guideline<span class="dot" style="background:#3a4250"></span>misses loading guideline<span class="dot" style="background:#fff"></span>current</div>
-</section>
-<div id="tip" hidden></div>
-<div id="help" role="dialog" aria-modal="true" aria-labelledby="helpT">
-  <div class="card">
-    <h2 id="helpT">Controls</h2>
-    <table>
-      <tr><td><kbd>F</kbd> <kbd>S</kbd> <kbd>L</kbd></td><td>Flow particles, trailing vortex sheet, span loading</td></tr>
-      <tr><td><kbd>V</kbd></td><td>Reset the 3D view</td></tr>
-      <tr><td><kbd>P</kbd></td><td>Show or hide the panel</td></tr>
-      <tr><td>Mouse</td><td>Drag to orbit, scroll to zoom, right-drag to pan; in the design-space chart, click a point to load that design</td></tr>
-      <tr><td><kbd>H</kbd> / <kbd>Esc</kbd></td><td>Show or hide this help</td></tr>
-    </table>
-    <p class="note">The wing is coloured by local cl over wing CL at the chosen CL: blue is lightly loaded, orange highly loaded.
-      The spanwise-loading guideline asks for the cl peak inboard of the dashed line, a load shape that favours root-first stall. It is a guideline, not a stall prediction: the model has no stall or CL<sub>max</sub>.</p>
-  </div>
+<main>
+<div id="top">
+  <section id="paper" aria-label="All study designs">
+    <canvas id="chart" role="img" aria-label="Chart of cruise drag against bending material, with every study design drawn as a small wing"></canvas>
+    <div id="dsBox"><div id="head">
+      <h1>Longer wings save drag but add weight</h1>
+      <p id="dsStatus" role="status"></p>
+      <div id="dsProg"><i id="dsProgB"></i></div>
+      <button id="dsRetry" hidden>Run the study again</button>
+    </div></div>
+    <div id="labels">
+      <button id="pLowDrag" hidden>Lowest drag</button>
+      <button id="pKnee" hidden>Best balance</button>
+      <button id="pLight" hidden>Lightest</button>
+    </div>
+  </section>
+  <aside id="panel" aria-label="Your wing">
+    <svg id="plan" role="img" aria-label="Your wing from above, with corners to pull"></svg>
+    <p>Pull a corner to reshape your wing, or click any wing on the chart to take it.</p>
+    <div id="key"></div>
+    <p id="feas"></p>
+    <p id="dom" aria-live="polite"></p>
+    <p id="lim"></p>
+    <div id="designSliders"></div>
+  </aside>
 </div>
 
+<section id="flow">
+  <h2>The air behind your wing</h2>
+  <div id="stage">
+    <canvas id="view" aria-label="3D view of the wing and its flow"></canvas>
+    <div id="tags"><svg></svg></div>
+    <p id="no3d" role="status" hidden>This browser cannot show the 3D view because WebGL is off. The chart and all the numbers work without it.</p>
+  </div>
+  <div>
+    <div class="sl"><label for="clView">Wing colour at a lift coefficient of<span id="clViewV"></span></label>
+      <input type="range" id="clView" min="0.2" max="1.6" step="0.05"></div>
+    <div class="legend"></div>
+    <div class="legend-l"><span>0.65 or less</span><span>1.0</span><span>1.35 or more</span></div>
+    <p>The colour is the local lift coefficient divided by that of the whole wing. Orange parts work hardest.</p>
+    <label class="chk"><input type="checkbox" id="show_load" checked><span>Lift along the span <u style="text-decoration-color:#1f6fb5">at the manoeuvre load</u>, with <u style="text-decoration-color:#7b4bb3">the ideal ellipse</u> dashed</span></label>
+    <label class="chk"><input type="checkbox" id="show_sheet" checked><span>Vortex sheet behind the wing, darker where it is stronger</span></label>
+    <label class="chk"><input type="checkbox" id="show_flow" checked><span>Moving air at cruise, for illustration</span></label>
+    <button id="resetView">Reset the view</button>
+  </div>
+</section>
+
+<section id="rest">
+  <div>
+    <h2>Flight condition</h2>
+    <div id="condSliders"></div>
+    <p>A change here runs all 1,350 designs again.</p>
+    <button id="resetCond">Back to the study case</button>
+  </div>
+  <div>
+    <h2>All results for your wing</h2>
+    <dl id="out" style="margin:12px 0 0"></dl>
+  </div>
+  <div>
+    <h2>Where the numbers come from</h2>
+    <p>Lift comes from a vortex-lattice method, drag from a drag build-up and the bending material from the spar loads. It is the same
+      solver as the Python study, ported to JavaScript, and it reproduces all 1,350 Python results to about 1e-14.</p>
+    <p>The lift is linear and inviscid: the model has no stall and no compressibility beyond the drag form factor. Bending material
+      ranks the designs and is not a complete wing weight. The moving air uses the same vortices with a smoothed core.</p>
+    <p>The loading guideline asks for the lift peak to sit inside 70 % of the half-span, a load shape that favours a stall that starts at the root. It does not predict stall.</p>
+    <p>On the chart, solid wings are on the trade front, outlined ones meet the guideline and dashed ones miss it. Where wings would overlap, one stands for its neighbours.</p>
+    <p>Keys: <b>F</b> moving air, <b>S</b> vortex sheet, <b>L</b> lift along the span, <b>V</b> reset the 3D view.</p>
+    <p><a href="https://github.com/harshjoshi7/wing-trade-study">Source code and validation</a></p>
+  </div>
+</section>
+</main>
+<div id="tip" hidden></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

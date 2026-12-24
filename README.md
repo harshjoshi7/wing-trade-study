@@ -13,13 +13,13 @@ tip twist over a full-factorial grid. For each design it:
 All solvers are written in Python/NumPy; no external executables are needed. The VLM
 reproduces a published textbook worked example to the printed precision (see Validation).
 
-**Interactive 3D explorer:** https://harshjoshi7.github.io/wing-trade-study/. Drag the
-planform sliders and the wing reshapes and re-solves live, coloured by local lift coefficient.
-It shows the span loading against the elliptic ideal, the trailing vortex sheet and flow
-particles. All 1,350 study designs sit in a 3D design-space plot; click any one to load it.
-Change the flight condition and the whole study re-runs in the background.
+**Live page:** https://harshjoshi7.github.io/wing-trade-study/. The study is drawn on graph
+paper, with each design as a small outline of its own wing. Pull the corners of your wing, or click
+any wing on the chart to take it, and it is solved again at once. Below the chart, a 3D view shows
+the local lift coefficient, the span loading against the elliptic ideal, the trailing vortex sheet
+and flow particles. Change the flight condition and the whole study runs again in the background.
 
-![Interactive explorer: a 30 deg swept, untwisted wing is tip-loaded](results/explorer_swept.png)
+![The study on graph paper: cruise drag against bending material, every design drawn as a small wing, the user's wing in red](results/explorer_chart.png)
 
 ## Quick start
 
@@ -45,7 +45,7 @@ Internet access is needed for Three.js (jsDelivr CDN, pinned to 0.170.0).
 
 ## Interactive explorer
 
-![Interactive explorer: baseline straight wing](results/explorer_straight.png)
+![The 3D view: a 30 deg swept, untwisted wing is loaded towards its tips](results/explorer_swept.png)
 
 The explorer (`web/`) runs the same analysis as the Python package, ported line by line to
 JavaScript (`web/js/wing.js`). `node tests/js/check_port.mjs` re-evaluates every study design
@@ -69,19 +69,18 @@ What is drawn:
   the 2y/b = 0.7 guideline.
 - **Span loading** at the manoeuvre load factor (the load that sizes the bending material),
   with the elliptic loading of the same total lift for comparison.
-- **Trailing vortex sheet:** one filament per lattice strip edge in the planar wake, with
-  brightness set by the circulation shed there.
+- **Trailing vortex sheet:** one filament per lattice strip edge in the planar wake, darker
+  where the wing sheds more circulation.
 - **Flow particles:** advected through the solved vortex system at cruise. Each strip is
   lumped into one horseshoe vortex with a smoothed core so speeds stay finite. These are
   illustrative only; no number in the panel depends on them.
-- **Design space:** drag, bending material and a third variable of your choice, coloured
-  by trade front, meets loading guideline, and misses it. The panel reports how many feasible
-  study designs beat the current design on both drag and mass.
-- **Study limits:** the panel names every variable of the current design that is at or beyond
-  the edge of the studied range, and the chart counts them along the front. A better value
-  could lie outside the range there.
-- **Backdrop:** the dusk sky and cloud deck are scenery only. Press `H` for the keyboard
-  controls (`F`, `S`, `L` toggle the overlays, `V` resets the view).
+- **Chart:** drag against bending material. Solid wings are on the trade front, outlined ones
+  meet the loading guideline and dashed ones miss it. Where wings would overlap, one stands for
+  its neighbours. The panel says how many designs that meet the guideline beat yours on both counts.
+- **Study limits:** the panel names every variable of your design that is at or beyond the edge
+  of the studied range. A better value could lie outside the range there.
+- **Keys:** `F`, `S` and `L` switch the flow, the vortex sheet and the span loading, `V` resets
+  the 3D view.
 
 ## Physics and method
 
@@ -191,7 +190,7 @@ What the study shows:
 - The stall constraint is a load-shape heuristic, not a stall prediction. The app and the report call it the spanwise-loading guideline.
 - When the cruise CL is above the guideline check CL (1.2), the linear model is being extrapolated. CL, α and drag are then not physical: for example, 9,000 kg at 50 m/s, 6,000 m and 15 m² gives CL 7.1 and α above 80°. Each evaluated row carries `linear_extrapolation` (Python CSV and browser). The app and `results/*_pareto_front.md` show a warning. The values are not clipped.
 - The comparison with the study (designs that dominate, front picks, chart) belongs to the conditions it was run for. Changing a condition clears it at once, including during the 0.45 s pause before the re-run, and results from a superseded run are ignored.
-- The study has one state shown by every dependent panel: running (or waiting to re-run), finished, finished with no design meeting the loading guideline, or failed. If the background calculation fails or cannot start, the chart is cleared, the comparison says so, the front buttons (Lowest drag / Balanced / Lightest) are disabled, and a Retry button appears; changing a condition or Reset also starts a new run. The front buttons are enabled only when a finished study for the current conditions has a trade front.
+- The study has one state shown by every dependent panel: running (or waiting to re-run), finished, finished with no design meeting the loading guideline, or failed. If the background calculation fails or cannot start, the chart is cleared, the comparison says so, the front buttons (Lowest drag / Best balance / Lightest) disappear, and a button to run the study again appears; changing a condition or going back to the study case also starts a new run. The front buttons are shown only when a finished study for the current conditions has a trade front.
 - The design space is a grid, not an optimiser. Front resolution is limited to the grid spacing.
 
 ## Project layout
@@ -206,9 +205,10 @@ wingtrade/atmosphere.py    ISA troposphere
 wingtrade/study.py         design evaluation, constraint, Pareto filter, CSV
 wingtrade/validation.py    reference cases (used by validate.py and tests/)
 run_study.py               study driver and plots
-web/index.html             interactive 3D explorer (Three.js)
+web/index.html             the live page (Three.js)
 web/js/wing.js             browser port of wingtrade/ (VLM, drag, structure, study)
-web/js/app.js              3D scene, flow particles, design-space plot, panel
+web/js/chart.js            the study on graph paper
+web/js/app.js              your wing, 3D scene, flow particles, study control
 web/js/study-worker.js     runs the full study off the main thread
 web/js/config.js           copy of configs/light_twin.json (checked to match)
 tests/js/check_port.mjs    browser solver vs Python on all study designs
@@ -216,4 +216,5 @@ tests/js/check_port.mjs    browser solver vs Python on all study designs
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). three.js keeps its own MIT licence.
+MIT, see [LICENSE](LICENSE). three.js keeps its own MIT licence. The page's
+typeface, Cabin, is under the SIL Open Font License (`web/fonts/`).
