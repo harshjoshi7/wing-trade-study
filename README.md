@@ -13,11 +13,12 @@ tip twist over a full-factorial grid. For each design it:
 All solvers are written in Python/NumPy; no external executables are needed. The VLM
 reproduces a published textbook worked example to the printed precision (see Validation).
 
-**Live page:** https://harshjoshi7.github.io/wing-trade-study/. The study is drawn on graph
-paper, with each design as a small outline of its own wing. Pull the corners of your wing, or click
-any wing on the chart to take it, and it is solved again at once. Below the chart, a 3D view shows
-the local lift coefficient, the span loading against the elliptic ideal, the trailing vortex sheet
-and flow particles. Change the flight condition and the whole study runs again in the background.
+**Live page:** https://harshjoshi7.github.io/wing-trade-study/. Scroll to stretch a wing
+and watch its drag and weight change, see the vortices it leaves behind and where it carries its lift,
+then see all 1,350 wings land in one chart. Pull the corners of your own wing, or click any wing on the
+chart to take it, and it is solved again at once. Then race six rival wings from the study: beat each
+one on drag and on bending material, inside the loading guideline. Change the flight condition and the
+whole study runs again in the background.
 
 ![The study on graph paper: cruise drag against bending material, every design drawn as a small wing, the user's wing in red](results/explorer_chart.png)
 

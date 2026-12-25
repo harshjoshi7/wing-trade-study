@@ -35,7 +35,9 @@
   <div id="picks"><div id="best"><button id="pLowDrag" hidden>Lowest drag</button><button id="pKnee" hidden>Best balance</button><button id="pLight" hidden>Lightest</button></div><p id="chosen" role="status"></p><a href="#yours" class="go">Reshape your wing</a></div></div></section>
 <section id="yours"><div class="pin"><div class="top"><h2 id="verdict">Your wing</h2><p class="lead" id="dom" aria-live="polite"></p></div>
   <div id="grips" aria-hidden="true"><i data-g="tip" title="Pull to change span and sweep"></i><i data-g="rear" title="Pull to change span and taper"></i></div>
+  <svg id="ghost" aria-hidden="true"><path/></svg>
   <form id="panel" aria-label="Your wing" onsubmit="return false">
+    <div id="duel"><button type="button" id="duelGo" disabled>Race a rival wing</button><p id="duelSay" aria-live="polite"></p><ul id="duelWants"></ul></div>
     <div class="seg" role="radiogroup" aria-label="Show"><label><input type="radio" name="look" value="plain" checked><span>Wing</span></label><label><input type="radio" name="look" value="lift"><span>Lift</span></label><label><input type="radio" name="look" value="air"><span>Air</span></label></div>
     <dl id="key"></dl><div id="designSliders"></div><p id="feas"></p><p id="lim"></p></form></div></section>
 <section id="more"><div>

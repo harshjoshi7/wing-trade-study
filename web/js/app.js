@@ -69,6 +69,7 @@ function report() {
   $('verdict').textContent = head; $('dom').textContent = dom;
   $('chosen').textContent = `Your wing: ${fmt(r.drag_N)} N of drag, ${fmt(r.bending_mass_kg, 1)} kg of material, ${fmt(r.b_m, 1)} m span. Click any wing to take it.`;
   const lim = Object.entries(atLimits(S.design, CONFIG.grid)).map(([k, side]) => LIMIT_TEXT[k][side]);
+  race();
   $('lim').textContent = lim.length ? `At the edge of the study: ${lim.join(', ')}. A better value could lie outside it.` : '';
 }
 
@@ -118,6 +119,35 @@ function bests() {
   return { low: least(r => r.drag_N), light: least(r => r.bending_mass_kg), knee: least(far) };
 }
 for (const [id, k] of [['pLowDrag', 'low'], ['pKnee', 'knee'], ['pLight', 'light']]) $(id).onclick = () => { const b = bests(); if (b) setDesign(b[k]); };
+
+// ---- the duel: six rivals from the study, each harder to beat than the last ----
+// A rival is always a wing that others in the study beat on both counts, so every round can be won.
+const FIELD = [260, 120, 50, 20, 6, 1], beats = (a, b) => a.drag_N < b.drag_N && a.bending_mass_kg < b.bending_mass_kg;
+const duel = { on: false, won: false, rival: null, key: null, pulls: 0, level: (() => { try { return clamp(Math.floor(+localStorage.getItem('wing-duel')) || 0, 0, FIELD.length); } catch { return 0; } })() };
+function pickRival() {
+  const ok = S.study.filter(r => r.feasible && !r.linear_extrapolation), best = ok.filter(r => r.pareto), start = S.r;
+  // how many wings beat it, and it should be a wing that yours does not beat yet
+  const pool = ok.filter(r => !r.pareto && best.some(q => beats(q, r)) && !(start.eta_cl_max <= LIM && beats(start, r))).map(r => ({ r, n: ok.reduce((n, q) => n + beats(q, r), 0) }));
+  const want = FIELD[Math.min(duel.level, FIELD.length - 1)]; pool.sort((a, b) => Math.abs(a.n - want) - Math.abs(b.n - want)); return pool[0]?.r ?? null;
+}
+function newRound() {
+  if (!studyCurrent() || !S.r) return; if (duel.level >= FIELD.length) duel.level = 0;
+  Object.assign(duel, { rival: pickRival(), key: S.studyKey, pulls: 0, won: false }); duel.on = !!duel.rival; report();
+}
+function race() {
+  if (duel.on && (S.studyState !== 'done' || duel.key !== condKey(S.cond))) duel.on = false;                          // another flight: the old rival no longer counts
+  const r = S.r, q = duel.rival, go = $('duelGo'), n = Math.min(duel.level + 1, FIELD.length); go.disabled = S.studyState !== 'done';
+  $('panel').classList.toggle('racing', duel.on); $('yours').classList.toggle('racing', duel.on);
+  if (!duel.on) { go.hidden = false; go.textContent = duel.level >= FIELD.length ? 'Race all six again' : duel.level ? `Race rival ${n} of ${FIELD.length}` : 'Race a rival wing'; $('duelSay').textContent = duel.level >= FIELD.length ? 'You beat all six rivals.' : 'Beat it on drag and on material at once.'; $('duelWants').innerHTML = ''; return; }
+  const wants = [[r.drag_N < q.drag_N, `Drag under ${fmt(q.drag_N)} N`], [r.bending_mass_kg < q.bending_mass_kg, `Material under ${fmt(q.bending_mass_kg, 1)} kg`], [r.eta_cl_max <= LIM && r.linear_extrapolation !== 1, 'Inside the 70% guideline']];
+  if (!duel.won && wants.every(w => w[0])) { duel.won = true; duel.at = duel.pulls; duel.level++; try { localStorage.setItem('wing-duel', duel.level); } catch { /* private window: not kept */ } }
+  $('duelWants').innerHTML = wants.map(([ok, t]) => `<li class="${ok ? 'ok' : ''}">${t}</li>`).join(''); go.hidden = !duel.won;
+  const c = duel.at ? ` after ${duel.at} change${duel.at > 1 ? 's' : ''}` : '';
+  if (duel.won) { go.textContent = duel.level >= FIELD.length ? 'Race all six again' : 'Next rival'; $('duelSay').textContent = duel.level >= FIELD.length ? `That was the last one${c}.` : `Rival ${duel.level} beaten${c}.`; }
+  else $('duelSay').textContent = `Rival ${n} of ${FIELD.length}${has3d ? ', the dashed outline' : ''}.`;
+}
+$('duelGo').onclick = newRound;
+$('designSliders').addEventListener('change', () => { duel.pulls++; });
 
 // ---- the chart: every wing at its drag and its material ----
 const grid = KEYS.reduce((all, k) => all.flatMap(d => CONFIG.grid[k].map(v => ({ ...d, [k]: v }))), [{}]);
@@ -195,7 +225,7 @@ cv.onpointerleave = () => { hover = -1; };
 const corner = k => { const w = S.r._wing, h = w.b / 2; return studio.screen(studio.spots.limit.clone().set(-h, 0, -(w.x_le(h) + (k === 'rear' ? w.chord(h) : 0)))); };
 for (const g of document.querySelectorAll('#grips i')) {
   g.onpointerdown = e => { e.preventDefault(); g.setPointerCapture(e.pointerId); g.classList.add('on'); const p = corner(g.dataset.g); g.off = [e.clientX - p[0], e.clientY - p[1]]; };
-  g.onpointerup = g.onpointercancel = () => g.classList.remove('on');
+  g.onpointerup = g.onpointercancel = () => { if (g.classList.contains('on')) duel.pulls++; g.classList.remove('on'); };
   g.onpointermove = e => {
     if (!g.classList.contains('on')) return; const q = studio.pointer(e.clientX - g.off[0], e.clientY - g.off[1]); if (!q) return;
     const d = S.design, area = S.cond.S, s = Math.max(1, Math.abs(q[0])), cl = (k, v) => { const [, , lo, hi, st] = SL[k]; return +(Math.round(clamp(v, lo, hi) / st) * st).toFixed(3); }, AR = cl('AR', (2 * s) ** 2 / area), b = Math.sqrt(AR * area);
@@ -237,6 +267,11 @@ function frame(now) {
   const tag = clamp(Math.min(v.tint, caps[1].style.opacity)); $('tags').style.opacity = tag;
   if (tag > 0 && studio.spots) for (const [id, p, dy] of [['tagPeak', studio.spots.peak, -44], ['tagLoad', studio.spots.load, -40]]) { const [x, y] = studio.screen(p), w = $(id).offsetWidth; $(id).style.transform = `translate(${clamp(x - w / 2, 8, W - w - 8)}px,${y + dy}px)`; }
   const g = clamp(Math.min((mine + 0.05) / 0.12, 1)) * (has3d ? 1 : 0); $('grips').style.opacity = g; $('grips').classList.toggle('live', g > 0.5);
+  $('ghost').style.opacity = duel.on ? g : 0;
+  if (g > 0 && duel.on) {                                               // the rival's outline, laid over your wing
+    const w = duel.shape?.r === duel.rival ? duel.shape.w : (duel.shape = { r: duel.rival, w: makeWing(duel.rival, S.cond) }).w, h = w.b / 2, at = (s, x) => studio.screen(studio.spots.limit.clone().set(s, 0, -x)).slice(0, 2).map(q => q.toFixed(1)).join(' ');
+    $('ghost').firstElementChild.setAttribute('d', `M${[[-h, w.x_le(h)], [0, 0], [h, w.x_le(h)], [h, w.x_le(h) + w.chord(h)], [0, w.c_root], [-h, w.x_le(h) + w.chord(h)]].map(q => at(...q)).join('L')}Z`);
+  }
   if (g > 0) { const a = corner('tip'), b = corner('rear'), gap = Math.max(0, 34 - Math.abs(a[1] - b[1])) / 2, s = Math.sign(b[1] - a[1]) || 1; document.querySelectorAll('#grips i').forEach((e, i) => { const p = i ? b : a; e.style.transform = `translate(${p[0]}px,${p[1] + (i ? 1 : -1) * s * gap}px)`; }); }
 }
 const n = grid.length; $('intro').textContent = `${fmt(n)} wings, all for the same ${fmt(S.cond.mass_kg)} kg aircraft. Scroll to see what changes.`;
