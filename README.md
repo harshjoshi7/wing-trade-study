@@ -41,7 +41,7 @@ rather than opening the file directly, then open http://127.0.0.1:8770:
 .venv\Scripts\python.exe -m http.server 8770 --bind 127.0.0.1 --directory web
 ```
 
-Internet access is needed for Three.js (jsDelivr CDN, pinned to 0.170.0).
+three.js is included in `web/vendor/three/`, so the page needs no other site.
 
 ## Interactive explorer
 
@@ -74,13 +74,10 @@ What is drawn:
 - **Flow particles:** advected through the solved vortex system at cruise. Each strip is
   lumped into one horseshoe vortex with a smoothed core so speeds stay finite. These are
   illustrative only; no number in the panel depends on them.
-- **Chart:** drag against bending material. Solid wings are on the trade front, outlined ones
-  meet the loading guideline and dashed ones miss it. Where wings would overlap, one stands for
-  its neighbours. The panel says how many designs that meet the guideline beat yours on both counts.
+- **Chart:** all 1,350 wings of the study at their place in drag against bending material. Click one
+  to open it. The panel says how many designs that meet the guideline beat yours on both counts.
 - **Study limits:** the panel names every variable of your design that is at or beyond the edge
   of the studied range. A better value could lie outside the range there.
-- **Keys:** `F`, `S` and `L` switch the flow, the vortex sheet and the span loading, `V` resets
-  the 3D view.
 
 ## Physics and method
 
@@ -207,8 +204,8 @@ wingtrade/validation.py    reference cases (used by validate.py and tests/)
 run_study.py               study driver and plots
 web/index.html             the live page (Three.js)
 web/js/wing.js             browser port of wingtrade/ (VLM, drag, structure, study)
-web/js/chart.js            the study on graph paper
-web/js/app.js              your wing, 3D scene, flow particles, study control
+web/js/scene.js            3D scene: your wing, the air, and all wings of the study
+web/js/app.js              page, scrolling, controls, study control
 web/js/study-worker.js     runs the full study off the main thread
 web/js/config.js           copy of configs/light_twin.json (checked to match)
 tests/js/check_port.mjs    browser solver vs Python on all study designs
@@ -217,4 +214,4 @@ tests/js/check_port.mjs    browser solver vs Python on all study designs
 ## Licence
 
 MIT, see [LICENSE](LICENSE). three.js keeps its own MIT licence. The page's
-typeface, Cabin, is under the SIL Open Font License (`web/fonts/`).
+typeface, Red Hat Display, is under the SIL Open Font License (`web/fonts/`).
