@@ -20,7 +20,7 @@ chart to take it, and it is solved again at once. Then race six rival wings from
 one on drag and on bending material, inside the loading guideline. Change the flight condition and the
 whole study runs again in the background.
 
-![The study on graph paper: cruise drag against bending material, every design drawn as a small wing, the user's wing in red](results/explorer_chart.png)
+![All 1,350 wings on one chart: cruise drag against bending material, every design drawn as a small wing, the best trades in green](results/explorer_chart.png)
 
 ## Quick start
 
@@ -46,7 +46,7 @@ three.js is included in `web/vendor/three/`, so the page needs no other site.
 
 ## Interactive explorer
 
-![The 3D view: a 30 deg swept, untwisted wing is loaded towards its tips](results/explorer_swept.png)
+![The lift along the wing as a blue sail over it, with the point where the lift coefficient peaks](results/explorer_swept.png)
 
 The explorer (`web/`) runs the same analysis as the Python package, ported line by line to
 JavaScript (`web/js/wing.js`). `node tests/js/check_port.mjs` re-evaluates every study design
